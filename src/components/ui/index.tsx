@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link } from 'react-router';
-import { AlertCircle, Loader2, Star, X } from 'lucide-react';
+import { AlertCircle, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 // ── Button ────────────────────────────────────────────────────────────────
@@ -160,6 +160,9 @@ export function Chip({ active, onClick, children, className }: { active?: boolea
 }
 
 // ── Rating ────────────────────────────────────────────────────────────────
+function TangMark({ filled, size }: { filled: boolean; size: number }) {
+  return <img alt="" src={filled ? '/social/hit.webp' : '/social/target.webp'} width={size} height={size} style={{ imageRendering: 'pixelated' }} />;
+}
 export function RatingInput({ value, onChange, label = '만족도' }: { value: number | null; onChange: (v: number | null) => void; label?: string }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex items-center gap-1">
@@ -169,11 +172,11 @@ export function RatingInput({ value, onChange, label = '만족도' }: { value: n
           type="button"
           role="radio"
           aria-checked={value === n}
-          aria-label={`${n}점`}
+          aria-label={`${n}탕 (${n}점)`}
           onClick={() => onChange(value === n ? null : n)}
           className="grid size-10 place-items-center rounded-md hover:bg-ink/5"
         >
-          <Star className={cn('size-6', value != null && n <= value ? 'fill-pine text-pine' : 'text-line-strong')} strokeWidth={1.5} />
+          <TangMark filled={n <= (value ?? 0)} size={32} />
         </button>
       ))}
       {value != null && (
@@ -189,8 +192,8 @@ export function RatingDisplay({ value, count, className }: { value: number | nul
   if (value == null) return <span className={cn('text-mute', className)}>평가 없음</span>;
   return (
     <span className={cn('inline-flex items-center gap-1 num', className)}>
-      <Star className="size-3.5 fill-pine text-pine" strokeWidth={1.5} />
-      {value.toFixed(1)}
+      {[1, 2, 3, 4, 5].map(n => <TangMark key={n} filled={n <= Math.round(value)} size={14} />)}
+      {value.toFixed(1)}탕
       {count != null && <span className="text-mute">({count})</span>}
     </span>
   );

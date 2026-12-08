@@ -24,6 +24,7 @@ import { ImportPage } from '@/pages/ImportPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { MyHomePage } from '@/pages/MyHomePage';
 import { EditorNewPage } from '@/pages/EditorNewPage';
+import { AdminIllustrations } from '@/pages/AdminIllustrations';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { NotFoundPage, SetupRequiredPage } from '@/pages/MiscPages';
 
@@ -99,6 +100,7 @@ const router = createBrowserRouter([
           { path: '/visits/:visitId/edit', element: auth(<VisitFormPage />) },
           { path: '/editor/new', element: auth(<EditorNewPage />) },
           { path: '/saunas/new', element: auth(<NewSaunaPage />) },
+          { path: '/admin/illustrations', element: auth(<AdminIllustrations />) },
           { path: '/admin/reports', element: auth(<AdminReportsPage />) },
           { path: '*', element: <NotFoundPage /> },
         ],

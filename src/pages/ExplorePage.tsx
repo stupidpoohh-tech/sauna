@@ -1,3 +1,4 @@
+import { SaunaIllustration } from '@/components/SaunaIllustration';
 import { BathSprite } from '@/components/BathSprite';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -171,7 +172,7 @@ export function ExplorePage() {
 function SaunaRow({ s }: { s: SaunaDirectoryRow }) {
   return (
     <li>
-      <Link to={`/explore/saunas/${s.id}`} className="flex items-center gap-3 py-3.5">
+      <Link to={`/explore/saunas/${s.id}`} className="flex items-center gap-3 py-3.5"><SaunaIllustration id={s.id} name={s.name} category={s.category} size={44}/>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <p className="truncate text-[15px] font-medium">{s.name}</p>
@@ -200,7 +201,7 @@ function SelectedSaunaCard({ sauna, onClose }: { sauna: SaunaDirectoryRow; onClo
     <div className="atlas-ticket absolute inset-x-3 bottom-3 z-20 rounded-lg border border-line bg-surface p-4 shadow-float lg:right-auto lg:w-[380px]" data-testid="selected-sauna">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="eyebrow">{categoryLabel(sauna.category)}</p>
+          <SaunaIllustration id={sauna.id} name={sauna.name} category={sauna.category} size={64}/><p className="eyebrow">{categoryLabel(sauna.category)}</p>
           <p className="truncate text-[17px] font-semibold">{sauna.name}</p>
           <p className="truncate text-[13px] text-mute">{sauna.address ?? saunaRegion(sauna)}</p>
         </div>

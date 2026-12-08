@@ -1,3 +1,4 @@
+import { SaunaIllustration } from '@/components/SaunaIllustration';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -69,7 +70,8 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
         <p className="eyebrow num">
           {s.collectionNumber ? `No. ${String(s.collectionNumber).padStart(3, '0')}` : '컬렉션 번호 없음'} · {categoryLabel(s.category)}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
+        <SaunaIllustration id={s.place.sauna_id} name={s.name} category={s.category} size={128} detail/>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
           <h1 className="text-[24px] font-semibold tracking-tight">{s.name}</h1>
           {s.sauna && <OperatingTag status={s.sauna.operating_status} />}
         </div>

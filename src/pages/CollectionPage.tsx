@@ -1,3 +1,4 @@
+import { SaunaIllustration } from '@/components/SaunaIllustration';
 import { BathSprite } from '@/components/BathSprite';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -75,7 +76,7 @@ type SortKey = 'count' | 'recent' | 'first' | 'rating' | 'name';
 
 function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visited' | 'favorite' }) {
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState<SortKey>('first');
+  const [sort, setSort] = useState<SortKey>('count');
   const [region, setRegion] = useState('');
   const [category, setCategory] = useState<Category | ''>('');
   const [plan, setPlan] = useState<'any' | 'with' | 'without'>('any');
@@ -160,7 +161,9 @@ function CollectionCard({ s }: { s: PlaceSummary }) {
     <li>
       <Link to={`/my/saunas/${s.place.id}`} className="collection-ticket group block" data-testid="collection-card">
         <div className="relative">
-          {s.plans[0]?.canvas_data.objects.length ? <PlanThumb plan={s.plans[0].canvas_data} className="aspect-square overflow-hidden rounded-md border border-line" title={s.name + ' 탕 도면'} /> : <div className="specimen"><BathSprite name={categoryLabel(s.category) === '온천' ? 'onsen' : 'bathhouse'} size={100}/><small>도면 미등록</small></div>}
+          <div className="specimen"><SaunaIllustration id={s.place.sauna_id} category={s.category} name={s.name} size={100}/>
+            {s.plans[0]?.canvas_data.objects.length ? <PlanThumb plan={s.plans[0].canvas_data} className="absolute bottom-1 right-1 size-12 rounded border border-line bg-white" title={s.name+' 탕 도면'}/> : <small>도면 미등록</small>}
+          </div>
           <span className="absolute top-2 left-2 rounded-sm bg-[#f6cc57] px-1.5 py-0.5 text-[11px] text-mute num">{s.collectionNumber ? `No.${String(s.collectionNumber).padStart(3, '0')}` : s.wishlist ? '예정' : '—'}</span>
           {s.isFavorite && <Star className="absolute top-2 right-2 size-4 fill-wood text-wood" />}
         </div>

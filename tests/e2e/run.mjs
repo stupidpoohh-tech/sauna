@@ -135,8 +135,9 @@ await scenario('통계·컬렉션·캘린더·방문 예정 수치', async () =>
   await page.waitForSelector('[data-testid="collection-grid"]');
   check('전체 컬렉션', (await page.locator('[data-testid="collection-summary"] [data-value]').first().innerText()).trim(), '20');
   const cards = await page.$$eval('[data-testid="collection-card"]', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
-  checkTrue('No.001 스파레이', cards[0]?.includes('No.001') && cards[0]?.includes('스파레이'), cards[0]);
-  checkTrue('No.002 강변스파랜드', cards[1]?.includes('No.002') && cards[1]?.includes('강변스파랜드'), cards[1]);
+  const counts = cards.map(card => Number(card.match(/(\d+)회/)?.[1]));
+  checkTrue('도감 기본 정렬은 방문 횟수 내림차순', counts.every((v,i) => Number.isFinite(v) && (!i || counts[i-1] >= v)), counts);
+  checkTrue('기존 도감 번호 유지', cards.some(c=>c.includes('No.001') && c.includes('스파레이')), cards[0]);
   const lasung = await page.locator('[data-testid="collection-card"]', { hasText: '라성사우나' }).innerText();
   checkTrue('라성사우나 0회', lasung.includes('0회'), lasung);
   await shot('collection-390');
@@ -458,3 +459,4 @@ const passed = results.filter((r) => r.ok).length;
 writeFileSync(join(OUT, 'results.json'), JSON.stringify({ ranAt: new Date().toISOString(), passed, total: results.length, results }, null, 2));
 console.log(`\n${passed}/${results.length} scenarios passed`);
 process.exit(passed === results.length ? 0 : 1);
+

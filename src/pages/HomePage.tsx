@@ -1,3 +1,4 @@
+import { SaunaIllustration } from '@/components/SaunaIllustration';
 import { Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -31,6 +32,7 @@ export function HomePage() {
     {atlas && <section className="town-block"><h2>나의 한탕</h2><p>누적 {visits.length}회 · 발견한 탕 {atlas.summaries.filter(s=>s.visitCount>0).length}곳 · 올해 {visits.filter(v=>v.visit_date.startsWith(atlas.today.slice(0,4))).length}회 · 도면 {atlas.data.plans.length}장</p><div className="town-account-links"><Link to="/my/calendar">한탕 일지 →</Link><Link to="/my/wishlist">한탕 계획 →</Link><Link to="/my/plans">나의 탕 도면 →</Link></div>{[...visits].sort((a,b)=>b.visit_date.localeCompare(a.visit_date)).slice(0,1).map(v=><p key={v.id}>최근 방문 · <Link to={'/my/saunas/'+v.user_place_id}>{atlas.byPlaceId.get(v.user_place_id)?.name}</Link> · {v.visit_date}</p>)}</section>}
     {!user && <p className="town-join"><Link to="/auth/signup">한탕주의자 가입</Link> · 방문한 목욕탕을 나의 도감에 모아보세요.</p>}
     <div className="town-columns"><section className="town-block"><h2>최근 공개된 탕 도면</h2>{pubs.isLoading ? <p>도면을 불러오는 중입니다.</p> : pubs.isError ? <button onClick={()=>pubs.refetch()}>도면 다시 불러오기</button> : pubs.data?.length ? pubs.data.slice(0,3).map(p=><Link className="town-row" key={p.id} to={'/explore/plans/'+p.id}><PlanThumb plan={p.public_canvas_data} className="size-12" title={p.title}/>{p.title}</Link>) : <><p>아직 공개된 도면이 없습니다.</p><Link to="/editor/new">첫 탕 도면 만들기 →</Link></>}</section>
-    <section className="town-block"><h2>최근 등록된 탕</h2>{places.isLoading ? <p>장소를 불러오는 중입니다.</p> : places.isError ? <button onClick={()=>places.refetch()}>장소 다시 불러오기</button> : places.data?.length ? [...places.data].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,3).map(p=><Link className="town-row" key={p.id} to={'/explore/saunas/'+p.id}><BathSprite name="bathhouse" size={42}/>{p.name}</Link>) : <><p>첫 번째 목욕탕을 기다리고 있습니다.</p><Link to="/saunas/new">새로운 탕 등록 →</Link></>}</section></div>
+    <section className="town-block"><h2>최근 등록된 탕</h2>{places.isLoading ? <p>장소를 불러오는 중입니다.</p> : places.isError ? <button onClick={()=>places.refetch()}>장소 다시 불러오기</button> : places.data?.length ? [...places.data].sort((a,b)=>b.created_at.localeCompare(a.created_at)).slice(0,3).map(p=><Link className="town-row" key={p.id} to={'/explore/saunas/'+p.id}><SaunaIllustration id={p.id} name={p.name} category={p.category} size={42}/>{p.name}</Link>) : <><p>첫 번째 목욕탕을 기다리고 있습니다.</p><Link to="/saunas/new">새로운 탕 등록 →</Link></>}</section></div>
   </div>;
 }
+

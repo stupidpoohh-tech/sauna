@@ -47,6 +47,8 @@ export class SupabaseApi implements AtlasApi {
     });
   }
 
+  get illustrationClient() { return this.sb; }
+
   private async uid(): Promise<string> {
     const u = this.cachedUser ?? (await this.getUser());
     if (!u) throw new ApiError('로그인이 필요합니다.', 'auth');

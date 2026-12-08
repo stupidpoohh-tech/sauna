@@ -169,20 +169,20 @@ export function VisitFormPage() {
         )}
         {isFuture && editing && <Notice tone="error">완료된 방문의 날짜를 미래로 바꿀 수 없습니다.</Notice>}
 
+              {!isFuture && (
+                <Field label="방문 만족도 · 몇 탕인가요?" optional>
+                  <RatingInput value={form.rating} onChange={(rating) => setForm({ ...form, rating })} />
+                </Field>
+              )}
         <div className="rounded-md border border-line bg-surface">
           <button type="button" onClick={() => setDetailsOpen((o) => !o)} className="flex w-full items-center justify-between px-4 py-3 text-[14px]" aria-expanded={detailsOpen}>
             <span>
-              상세 입력 <span className="text-[12px] text-mute">만족도 · 금액 · 메모 · 동행 · 시간</span>
+              상세 입력 <span className="text-[12px] text-mute">금액 · 메모 · 동행 · 시간</span>
             </span>
             <ChevronDown className={`size-4 transition-transform ${detailsOpen ? 'rotate-180' : ''}`} />
           </button>
           {detailsOpen && (
             <div className="space-y-5 border-t border-line px-4 py-4">
-              {!isFuture && (
-                <Field label="만족도" optional>
-                  <RatingInput value={form.rating} onChange={(rating) => setForm({ ...form, rating })} />
-                </Field>
-              )}
               {!isFuture && (
                 <Field label="결제 금액" htmlFor="v-amount" optional error={amountErr} hint="입장료와 추가 결제를 합친 금액">
                   <div className="relative">
@@ -251,7 +251,7 @@ function AfterSave({ placeId, kind, form, onAnother }: { form: FormState; placeI
       </span>
       <h1 className="mt-4 text-[20px] font-semibold">{kind === 'planned' ? '한탕 계획에 담았습니다' : '한탕 완료!'}</h1>
       <p className="ticket-date">{form.date} · {kind === 'planned' ? '예정 입욕권' : '방문 입욕권'}</p>
-      {kind === 'visit' && <p className="text-sm text-mute">{[form.rating && '만족도 ' + form.rating + '/5', form.amount && Number(form.amount.replace(/,/g,'')).toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')}</p>}
+      {kind === 'visit' && <p className="text-sm text-mute">{[form.rating && '만족도 ' + form.rating + '탕', form.amount && Number(form.amount.replace(/,/g,'')).toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')}</p>}
       {s && (
         <p className="mt-1 text-[14px] text-mute">
           {s.name}
@@ -291,3 +291,4 @@ function AfterSave({ placeId, kind, form, onAnother }: { form: FormState; placeI
     </div>
   );
 }
+
