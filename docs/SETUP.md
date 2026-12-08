@@ -1,6 +1,6 @@
 # 외부 서비스 설정 가이드 (대시보드 기준)
 
-이 서비스는 Supabase, Kakao Developers, Cloudflare Pages 세 곳의 설정이 필요합니다.
+지도는 MapLibre GL JS와 OpenStreetMap 기본 타일을 사용합니다. 지도 표시에 API 키는 필요하지 않습니다. 자체 스타일을 사용하려면 빌드 환경 변수 `VITE_MAP_STYLE_URL`에 MapLibre 스타일 JSON 주소를 지정합니다.
 모든 단계는 각 서비스의 웹 대시보드에서 진행할 수 있습니다. 메뉴 이름은 서비스 개편에 따라 조금 다를 수 있습니다.
 
 > 프런트엔드에 넣는 값은 아래 세 개뿐입니다. **Supabase service_role(secret) 키는 절대 넣지 않습니다.**
@@ -58,7 +58,7 @@ Supabase CLI를 쓰는 경우 `supabase link` 후 `supabase db push`로도 같�
 
 ---
 
-## 2. Kakao Developers (지도·장소 검색)
+## 2. Kakao Developers (선택 사항 · 장소 검색)
 
 1. https://developers.kakao.com → **내 애플리케이션 → 애플리케이션 추가하기**.
 2. **앱 설정 → 앱 키**에서 **JavaScript 키**를 복사 → `VITE_KAKAO_JS_KEY`.
@@ -103,6 +103,6 @@ Supabase CLI를 쓰는 경우 `supabase link` 후 `supabase db push`로도 같�
 
 1. 화면 상단에 “로컬 체험 모드” 띠가 **보이지 않는지** 확인합니다. 보이면 Supabase 변수가 빌드에 들어가지 않은 것입니다.
 2. 회원가입 → (메일 확인) → 로그인.
-3. 탐색 화면에서 지도가 보이는지 확인합니다. “지도 API가 연결되지 않아 목록으로 표시합니다”가 보이면 Kakao 키 또는 도메인 등록을 확인합니다.
+3. 탐색 화면과 나의 지도에서 지도와 마커를 확인합니다. 목록으로 전환되면 브라우저의 WebGL 지원과 지도 타일·스타일의 네트워크 요청을 확인합니다.
 4. 방문 기록 1건 추가 → 나의 지도·통계 반영 확인.
 5. 두 번째 계정으로 로그인해 첫 계정의 방문 기록이 보이지 않는지 확인합니다.

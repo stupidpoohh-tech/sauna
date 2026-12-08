@@ -2,8 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Plus, SlidersHorizontal, Star, X } from 'lucide-react';
 import { useMyAtlas } from '@/hooks/useAtlas';
-import type { KakaoStatus } from '@/lib/kakao/kakao';
-import { config } from '@/lib/config';
+import type { MapStatus } from '@/components/map/AtlasMap';
 import type { PlaceSummary } from '@/lib/domain/places';
 import { formatDotDate } from '@/lib/domain/dates';
 import { provinceOf } from '@/lib/domain/normalize';
@@ -26,7 +25,7 @@ interface Filters {
 
 export function MyMapPage() {
   const { atlas, isLoading, error, refetch } = useMyAtlas();
-  const [mapStatus, setMapStatus] = useState<KakaoStatus>(config.kakaoConfigured ? 'loading' : 'unconfigured');
+  const [mapStatus, setMapStatus] = useState<MapStatus>('loading');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [f, setF] = useState<Filters>({ period: 'all', year: '', month: '', region: '', category: '', show: 'all', plan: 'any' });

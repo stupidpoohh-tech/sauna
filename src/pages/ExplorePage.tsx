@@ -5,8 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { List, Map as MapIcon, Plus, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { CATEGORIES, CATEGORY_LABEL, type Category, type SaunaDirectoryRow } from '@/lib/types';
-import type { KakaoStatus } from '@/lib/kakao/kakao';
-import { config } from '@/lib/config';
+import type { MapStatus } from '@/components/map/AtlasMap';
 import { facilitySummary } from '@/lib/floorplan/ops';
 import { AtlasMap, MapUnavailableNotice, type MapPoint } from '@/components/map/AtlasMap';
 import { ButtonLink, Chip, EmptyState, ErrorState, IconButton, LoadingBlock, RatingDisplay, Segmented } from '@/components/ui';
@@ -29,8 +28,8 @@ export function ExplorePage() {
   const [text, setText] = useState(params.get('q') ?? '');
   const q = useDebounced(text, 250);
   const category = (params.get('cat') as Category | null) ?? null;
-  const [view, setView] = useState<'map' | 'list'>(config.kakaoConfigured ? 'map' : 'list');
-  const [mapStatus, setMapStatus] = useState<KakaoStatus>(config.kakaoConfigured ? 'loading' : 'unconfigured');
+  const [view, setView] = useState<'map' | 'list'>('map');
+  const [mapStatus, setMapStatus] = useState<MapStatus>('loading');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
