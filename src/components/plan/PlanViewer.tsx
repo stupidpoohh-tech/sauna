@@ -82,7 +82,7 @@ export function ZoomPan({ children, className }: { children: ReactNode; classNam
       <div className="h-full w-full origin-top-left" style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.k})` }}>
         {children}
       </div>
-      <div className="absolute right-2 bottom-2 flex overflow-hidden rounded-md border border-line bg-surface/95 shadow-float">
+      <div onPointerDown={(e) => e.stopPropagation()} className="absolute right-2 bottom-2 flex overflow-hidden rounded-md border border-line bg-surface/95 shadow-float">
         <IconButton label="확대" onClick={() => zoomAround(1.5, box.current!.getBoundingClientRect().left + box.current!.clientWidth / 2, box.current!.getBoundingClientRect().top + box.current!.clientHeight / 2)}>
           <Plus className="size-4" />
         </IconButton>
