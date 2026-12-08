@@ -1,0 +1,113 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #f8f7f3;
+  --color-surface: #ffffff;
+  --color-pine: #426c61;
+  --color-pine-deep: #304f46;
+  --color-pine-soft: #e6eeea;
+  --color-ink: #292f2c;
+  --color-mute: #7d847d;
+  --color-line: #e1e4de;
+  --color-line-strong: #cdd2ca;
+  --color-water: #c6dfea;
+  --color-wood: #decbb0;
+  --color-danger: #a6463a;
+  --color-danger-soft: #f6e7e4;
+  --color-plan-ink: #4f5752;
+
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --font-display: 'Newsreader', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --shadow-float: 0 1px 2px rgb(41 47 44 / 0.06), 0 6px 20px rgb(41 47 44 / 0.08);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-feature-settings: 'tnum' 0;
+    letter-spacing: -0.005em;
+    overscroll-behavior-y: none;
+  }
+  button,
+  [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* prevents iOS zoom on focus */
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-pine);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-pine-soft);
+  }
+}
+
+@layer utilities {
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+    font-weight: 500;
+  }
+  .eyebrow {
+    @apply text-[11px] uppercase tracking-[0.14em] text-mute;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-nav {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .grid-paper {
+    background-image:
+      linear-gradient(to right, rgb(66 108 97 / 0.08) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(66 108 97 / 0.08) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+}
+
+/* Kakao map custom markers */
+.atlas-marker {
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  font: 600 13px/1 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.12s ease;
+}
+.atlas-marker[data-selected='true'] {
+  transform: translate(-50%, -50%) scale(1.12);
+}

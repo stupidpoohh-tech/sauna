@@ -1,0 +1,176 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, LogOut, Upload } from 'lucide-react';
+import { api } from '@/lib/api';
+import { config } from '@/lib/config';
+import { useMyAtlas } from '@/hooks/useAtlas';
+import { useAuth } from '@/stores/auth';
+import { toast } from '@/stores/toast';
+import { CATEGORY_LABEL } from '@/lib/types';
+import { Button, ButtonLink, ConfirmDialog, Field, Input, LoadingBlock, Notice, PageHeader } from '@/components/ui';
+
+function download(name: string, mime: string, body: string) {
+  const blob = new Blob([body], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const csvCell = (v: unknown) => {
+  const s = v == null ? '' : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function SettingsPage() {
+  const user = useAuth((s) => s.user);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { atlas } = useMyAtlas();
+  const profile = useQuery({ queryKey: ['profile', user?.id], queryFn: () => api.getMyProfile(), enabled: Boolean(user) });
+  const [name, setName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
+  if (profile.isLoading) return <LoadingBlock className="h-full" />;
+  const currentName = name ?? profile.data?.display_name ?? '';
+
+  const saveName = async () => {
+    setSaving(true);
+    try {
+      await api.updateDisplayName(currentName.trim());
+      await qc.invalidateQueries({ queryKey: ['profile'] });
+      toast.show('표시 이름을 저장했습니다.');
+      setName(null);
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const exportJson = () => {
+    if (!atlas) return;
+    const body = JSON.stringify({ exported_at: new Date().toISOString(), format: 'sauna-atlas/1', ...atlas.data }, null, 2);
+    download(`sauna-atlas-${atlas.today}.json`, 'application/json', body);
+  };
+  const exportCsv = () => {
+    if (!atlas) return;
+    const rows = [['name', 'date', 'status', 'rating', 'amount', 'memo', 'category', 'address']];
+    for (const v of atlas.data.visits.slice().sort((a, b) => a.visit_date.localeCompare(b.visit_date))) {
+      const s = atlas.byPlaceId.get(v.user_place_id);
+      rows.push([s?.name ?? '', v.visit_date, 'completed', v.rating?.toString() ?? '', v.amount?.toString() ?? '', v.memo ?? '', s?.category ? CATEGORY_LABEL[s.category] : '', s?.address ?? '']);
+    }
+    for (const w of atlas.data.wishlists.filter((x) => x.status === 'planned' && x.planned_date)) {
+      const s = atlas.byPlaceId.get(w.user_place_id);
+      rows.push([s?.name ?? '', w.planned_date!, 'planned', '', '', w.memo ?? '', s?.category ? CATEGORY_LABEL[s.category] : '', s?.address ?? '']);
+    }
+    download(`sauna-atlas-visits-${atlas.today}.csv`, 'text/csv;charset=utf-8', '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\n'));
+  };
+
+  const signOut = async () => {
+    await api.signOut();
+    qc.clear();
+    navigate('/explore');
+  };
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await api.deleteAccount();
+      qc.clear();
+      toast.show('계정과 개인 기록을 삭제했습니다.');
+      navigate('/explore');
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-2xl px-5 pb-12 lg:px-8">
+      <PageHeader eyebrow="Settings" title="설정" className="px-0 lg:px-0" />
+
+      <section className="border-b border-line pb-6">
+        <h2 className="mb-3 text-[15px] font-semibold">계정</h2>
+        {config.mode === 'local' ? (
+          <Notice tone="warn">이 브라우저에만 저장되는 체험 모드입니다. 브라우저 데이터를 지우면 기록이 사라지니 내보내기로 보관하세요.</Notice>
+        ) : (
+          <p className="text-[14px] text-mute">{user?.email}</p>
+        )}
+        <div className="mt-4 flex items-end gap-2">
+          <div className="flex-1"><Field label="표시 이름" htmlFor="display-name">
+            <Input id="display-name" value={currentName} maxLength={40} onChange={(e) => setName(e.target.value)} /></Field></div>
+          <Button onClick={saveName} loading={saving} disabled={!currentName.trim() || currentName === profile.data?.display_name}>
+            저장
+          </Button>
+        </div>
+        <p className="mt-1.5 text-[12px] text-mute">공개한 평면도와 리뷰에 이 이름이 표시됩니다.</p>
+      </section>
+
+      <section className="border-b border-line py-6">
+        <h2 className="mb-1 text-[15px] font-semibold">데이터</h2>
+        <p className="mb-3 text-[13px] text-mute">방문 기록, 방문 예정, 평면도를 파일로 받거나 다른 기록을 가져올 수 있습니다.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={exportJson} disabled={!atlas}>
+            <Download className="size-4" /> 전체 내보내기 (JSON)
+          </Button>
+          <Button onClick={exportCsv} disabled={!atlas}>
+            <Download className="size-4" /> 방문 기록 (CSV)
+          </Button>
+          <ButtonLink to="/my/import">
+            <Upload className="size-4" /> 가져오기
+          </ButtonLink>
+        </div>
+      </section>
+
+      <section className="border-b border-line py-6">
+        <h2 className="mb-1 text-[15px] font-semibold">개인정보</h2>
+        <ul className="list-disc space-y-1 pl-5 text-[13px] text-mute">
+          <li>방문 기록, 메모, 금액, 만족도, 방문 예정은 나만 볼 수 있습니다.</li>
+          <li>평면도는 직접 ‘공개’한 경우에만 공개 스냅샷이 만들어지며, 개인 메모와 만족도는 포함되지 않습니다.</li>
+          <li>사진은 업로드하거나 저장하지 않습니다.</li>
+        </ul>
+      </section>
+
+      <section className="py-6">
+        <div className="flex flex-wrap gap-2">
+          {config.mode !== 'local' && (
+            <Button onClick={signOut}>
+              <LogOut className="size-4" /> 로그아웃
+            </Button>
+          )}
+          <Button variant="danger" onClick={() => setDeleteOpen(true)}>
+            {config.mode === 'local' ? '체험 데이터 모두 삭제' : '계정 삭제'}
+          </Button>
+        </div>
+      </section>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => (setDeleteOpen(false), setDeleteText(''))}
+        title={config.mode === 'local' ? '체험 데이터를 모두 삭제할까요?' : '계정을 삭제할까요?'}
+        body={
+          <div className="space-y-3">
+            <p>방문 기록, 방문 예정, 평면도, 리뷰가 모두 삭제되며 되돌릴 수 없습니다. 공개한 평면도도 함께 내려갑니다. 필요하면 먼저 내보내기로 보관하세요.</p>
+            <Field label="확인을 위해 ‘삭제’를 입력하세요" htmlFor="del-confirm">
+              <Input id="del-confirm" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} />
+            </Field>
+          </div>
+        }
+        confirmLabel="영구 삭제"
+        danger
+        loading={deleting}
+        onConfirm={() => deleteText.trim() === '삭제' && deleteAccount()}
+      />
+    </div>
+  );
+}

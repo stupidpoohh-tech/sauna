@@ -14,8 +14,7 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": false,
     "types": ["vite/client", "node"],
-    "baseUrl": ".",
-    "paths": { "@/*": ["src/*"] },
+    "paths": { "@/*": ["./src/*"] },
     "noEmit": true
   },
   "include": ["src", "tests", "vite.config.ts", "vitest.db.config.ts"]

@@ -594,7 +594,7 @@ end $$;
 -- ----------------------------------------------------------------------------
 -- RPC: 기존 기록 가져오기 (원자적 + 멱등)
 --   p_places: [{ "name": text, "user_place_id": uuid|null, "category": text|null,
---                "visits":  [{"date":"YYYY-MM-DD","ref":"..."}],
+--                "visits":  [{"date":"YYYY-MM-DD","ref":"...","rating"?:1-5,"amount"?:int,"memo"?:text}],
 --                "planned": [{"date":"YYYY-MM-DD","ref":"..."}] }]
 -- ----------------------------------------------------------------------------
 create or replace function public.import_records(p_source_hash text, p_places jsonb)
@@ -649,8 +649,10 @@ begin
     end if;
 
     for v_item in select * from jsonb_array_elements(coalesce(v_place -> 'visits', '[]'::jsonb)) loop
-      insert into public.visits (user_id, user_place_id, visit_date, import_reference)
-      values (v_uid, v_place_id, (v_item ->> 'date')::date, left(v_item ->> 'ref', 200))
+      insert into public.visits (user_id, user_place_id, visit_date, import_reference, rating, amount, memo)
+      values (v_uid, v_place_id, (v_item ->> 'date')::date, left(v_item ->> 'ref', 200),
+              public.jsonb_num(v_item -> 'rating')::smallint, public.jsonb_num(v_item -> 'amount')::integer,
+              left(nullif(btrim(v_item ->> 'memo'), ''), 2000))
       on conflict (user_id, import_reference) where import_reference is not null do nothing;
       get diagnostics v_rows = row_count;
       if v_rows = 0 then v_skipped := v_skipped + 1; else v_visits := v_visits + 1; end if;
