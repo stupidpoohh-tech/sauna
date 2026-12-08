@@ -34,6 +34,7 @@ type Gesture =
   | { kind: 'resize'; id: string; handle: Handle; start: PlanObject }
   | { kind: 'rotate'; id: string; start: PlanObject }
   | { kind: 'pan'; startClient: Pt; startVp: Viewport }
+  | { kind: 'pending-place'; startClient: Pt; startCanvas: Pt; startVp: Viewport; subtype: string; shape?: PlanObject['shape'] }
   | { kind: 'pending-bg'; startClient: Pt; startVp: Viewport }
   | { kind: 'marquee'; startCanvas: Pt; current: Pt; additive: boolean }
   | { kind: 'pinch'; startDist: number; startMidCanvas: Pt; startScale: number };
@@ -199,9 +200,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
     }
 
     if (st.armed) {
-      placeAt(st.armed.subtype, p, st.armed.shape);
-      st.arm(null);
-      gesture.current = { kind: 'none' };
+      gesture.current = { kind: 'pending-place', startClient: { x: e.clientX, y: e.clientY }, startCanvas: p, startVp: vpRef.current, ...st.armed };
       return;
     }
 
@@ -296,7 +295,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
       return;
     }
 
-    if (g.kind === 'pending-bg') {
+    if (g.kind === 'pending-bg' || g.kind === 'pending-place') {
       if (Math.hypot(e.clientX - g.startClient.x, e.clientY - g.startClient.y) < 6) return;
       gesture.current = { kind: 'pan', startClient: g.startClient, startVp: g.startVp };
       return onPointerMove(e);
@@ -326,6 +325,8 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
     if (g.kind === 'move' || g.kind === 'resize' || g.kind === 'rotate') {
       if (cancelled) st.cancelGesture();
       else st.endGesture();
+    } else if (g.kind === 'pending-place' && !cancelled) {
+      placeAt(g.subtype, g.startCanvas, g.shape);
     } else if (g.kind === 'pending-bg' && !cancelled) {
       st.clearSelection();
     } else if (g.kind === 'marquee' && !cancelled) {

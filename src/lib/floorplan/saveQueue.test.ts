@@ -24,6 +24,13 @@ describe('editor save queue',()=>{
     const q=setup();const pending=q.save();q.update({session:2,revision:1,value:9});q.gates.shift()!();
     expect(await pending).toBe(false);expect(q.read().savedRevision).toBe(0);
   });
+  it('queues a restored session after the previous write completes',async()=>{
+    const q=setup();const old=q.save();q.update({session:2,revision:1,value:9});const restored=q.save();
+    q.gates.shift()!();expect(await old).toBe(false);
+    await Promise.resolve();await Promise.resolve();
+    expect(q.writes.map(s=>s.value)).toEqual([1,9]);q.gates.shift()!();
+    expect(await restored).toBe(true);expect(q.read().savedRevision).toBe(1);
+  });
   it('does not save unfinished drag geometry',async()=>{
     const q=setup();q.update({gestureBase:{}});expect(await q.save()).toBe(false);expect(q.writes).toHaveLength(0);
   });
