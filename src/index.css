@@ -1,15 +1,15 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-paper: #f8f7f3;
+  --color-paper: #f8fafc;
   --color-surface: #ffffff;
-  --color-pine: #426c61;
-  --color-pine-deep: #304f46;
-  --color-pine-soft: #e6eeea;
-  --color-ink: #292f2c;
-  --color-mute: #7d847d;
-  --color-line: #e1e4de;
-  --color-line-strong: #cdd2ca;
+  --color-pine: #0756ab;
+  --color-pine-deep: #073c80;
+  --color-pine-soft: #e7f2fc;
+  --color-ink: #152b48;
+  --color-mute: #65758a;
+  --color-line: #dbe4ed;
+  --color-line-strong: #b6c8dc;
   --color-water: #c6dfea;
   --color-wood: #decbb0;
   --color-danger: #a6463a;
@@ -111,3 +111,14 @@
 .atlas-marker[data-selected='true'] {
   transform: translate(-50%, -50%) scale(1.12);
 }
+
+
+/* Bathhouse enamel signage and blue tile accents. */
+.brand-logo { width: 188px; height: 62px; object-fit: contain; }
+.creator-footer { flex: none; display: flex; justify-content: flex-end; padding: 0 16px; background: #fff; border-top: 1px solid var(--color-line); }
+.creator-footer a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--color-pine-deep); font-size: 12px; }
+.creator-footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bath-heading { flex: none; display: flex; align-items: center; gap: 24px; padding: 10px 32px; border-bottom: 3px solid #0756ab; background-color: #eef8ff; background-image: linear-gradient(90deg,#bed6eb66 1px,transparent 1px),linear-gradient(#bed6eb66 1px,transparent 1px); background-size: 24px 24px; }
+.bath-heading img { width: 250px; height: 84px; object-fit: contain; }
+.bath-heading p { color: #174578; font-size: 13px; font-weight: 600; }
+@media(max-width:1023px) { .creator-footer { margin-bottom: calc(64px + env(safe-area-inset-bottom)); } .bath-heading { display:none; } .brand-logo { width:164px; height:52px; } }

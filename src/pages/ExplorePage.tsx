@@ -58,6 +58,7 @@ export function ExplorePage() {
 
   return (
     <div className="flex h-full flex-col">
+      <header className="bath-heading"><img src="/brand-logo.png" alt="한탕주의보" /><p>사우나·목욕탕 방문 기록 &amp; 아카이브</p></header>
       <div className="z-10 border-b border-line bg-surface/95 px-4 pt-3 pb-2 backdrop-blur lg:px-8 lg:pt-6">
         <div className="mb-3 flex items-center justify-between lg:hidden">
           <Logo />

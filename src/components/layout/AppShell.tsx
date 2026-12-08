@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { BarChart3, CalendarDays, Compass, Download, LayoutGrid, Map as MapIcon, Plus, Settings, Shield, SquareDashed, User } from 'lucide-react';
+import { House, BarChart3, CalendarDays, Compass, Download, LayoutGrid, Map as MapIcon, Plus, Settings, Shield, SquareDashed, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
@@ -9,12 +9,7 @@ import { cn } from '@/lib/cn';
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
-      <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
-        <rect x="2.5" y="2.5" width="19" height="19" rx="2" fill="none" stroke="#304F46" strokeWidth="1.4" />
-        <circle cx="9" cy="10" r="4.2" fill="#C6DFEA" stroke="#426C61" strokeWidth="1.1" />
-        <rect x="13.5" y="12.5" width="6" height="7" fill="#DECCB0" stroke="#426C61" strokeWidth="1.1" />
-      </svg>
-      <span className="display text-[17px] tracking-[0.12em] text-ink">SAUNA ATLAS</span>
+      <img src="/brand-logo.png" className="brand-logo" alt="한탕주의보" />
     </span>
   );
 }
@@ -60,7 +55,7 @@ export function AppShell() {
       {/* desktop sidebar */}
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
         <div className="px-5 pt-6 pb-5">
-          <NavLink to="/explore" aria-label="SAUNA ATLAS 홈">
+          <NavLink to="/explore" aria-label="한탕주의보 홈">
             <Logo />
           </NavLink>
           <p className="mt-2 text-[12px] leading-relaxed text-mute">나의 사우나를 기록하고, 새로운 사우나를 발견하다.</p>
@@ -103,9 +98,12 @@ export function AppShell() {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ModeBanner />
-        <main className="min-h-0 flex-1 overflow-y-auto pb-nav lg:pb-0" id="main">
+        <main className="min-h-0 flex-1 overflow-y-auto" id="main">
           <Outlet />
         </main>
+        <footer className="creator-footer">
+          <a href="https://dada-town.com/" aria-label="만든사람 · 다다타운 홈"><House size={16} aria-hidden="true" /> 만든사람</a>
+        </footer>
       </div>
 
       {/* mobile bottom nav */}

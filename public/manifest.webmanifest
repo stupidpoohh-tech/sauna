@@ -1,6 +1,6 @@
 {
-  "name": "SAUNA ATLAS",
-  "short_name": "SAUNA ATLAS",
+  "name": "한탕주의보",
+  "short_name": "한탕주의보",
   "description": "나의 사우나를 기록하고, 새로운 사우나를 발견하다.",
   "lang": "ko",
   "start_url": "/my/map",
