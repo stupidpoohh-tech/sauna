@@ -131,7 +131,7 @@ function PublicTicket({ p }: { p: PublicProfile }) {
   if (!items.length) return null;
   const [primary, secondary] = [items.slice(0, 2), items.slice(2)];
   return (
-    <div className="bath-ticket" data-testid="public-ticket" aria-label="공개 한탕 기록">
+    <div className="bath-ticket is-public" data-testid="public-ticket" aria-label="공개 한탕 기록">
       <p className="ticket-label">SAUNA ALERT · PUBLIC RECORD</p>
       <h2>{p.display_name}의 한탕</h2>
       <span className="ticket-stamp" aria-hidden="true">

@@ -32,7 +32,10 @@
 
 ### 1-2. 스키마 적용
 1. 왼쪽 메뉴 **SQL Editor** → **New query**.
-2. 저장소의 `supabase/migrations/20261208000000_init.sql` 전체 내용을 붙여넣고 **Run**.
+2. 저장소의 `supabase/migrations/` 파일을 **이름 순서대로** 하나씩 붙여넣고 **Run** 합니다.
+   `20261208000000_init.sql` → `20261208010000_illustrations.sql` → `20261208020000_place_rating.sql` → `20261209000000_address_location.sql` → `20261210000000_social_archive.sql`
+   이미 운영 중인 프로젝트라면 적용하지 않은 파일만 실행합니다. `20261210000000_social_archive.sql`은 열 추가·제약 변경·함수/뷰 재생성만 하며 데이터를 지우지 않습니다. 기존 리뷰는 원래 공개 상태를 유지하고, 새 공개 설정은 모두 꺼짐으로 시작합니다.
+   적용 후 확인: `select count(*) from public.reviews;`(적용 전과 같아야 함), anon 키로 `profiles?select=*` 요청이 권한 오류가 나는지.
 3. **Table Editor**에서 `saunas`, `user_places`, `visits` 등의 테이블이 생기고 각 테이블에 RLS가 켜져 있는지(“RLS enabled”) 확인합니다.
 
 Supabase CLI를 쓰는 경우 `supabase link` 후 `supabase db push`로도 같은 마이그레이션을 적용할 수 있습니다.

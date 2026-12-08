@@ -31,21 +31,23 @@
 
 | 테이블 | 용도 | 접근 |
 |---|---|---|
-| `profiles` | 표시 이름. 가입 시 트리거로 생성 | 누구나 조회, 본인만 수정 |
+| `profiles` | 표시 이름, 공개 아이디(`username`), 캐릭터 아바타(`avatar_key`), 소개(`bio`), 운영 상태. 가입 시 트리거로 생성 | 열 단위 권한: 누구나 `id·display_name·avatar_key·created_at`만 조회, 나머지는 함수로만. 본인만 수정 |
+| `profile_privacy_settings` | 공개 프로필·검색 노출·항목별 공개 설정(모두 false 기본) | 본인만 |
 | `app_admins` | 관리자 목록. `is_admin()`이 참조 | 클라이언트 접근 불가(SQL Editor로만 추가) |
 | `saunas` | 공용 사우나 디렉터리. `normalized_name`(트리거), `address`(도로명주소 우선), `parcel_address`(지번), `detail_address`, `latitude/longitude`(WGS84, 대한민국 범위 제약), `location_status`, `location_source`(address_api/map_pick/legacy), `location_verified_at`(트리거 기록), `external_place_id`(유일), `operating_status`, `moved_to_sauna_id`, `visibility` | 공개 항목은 누구나 조회. 등록은 로그인 사용자(`created_by`=본인 강제). 수정은 등록자·관리자, `visibility`는 관리자만 |
-| `user_places` | 개인 장소. `sauna_id`가 비어 있으면 위치 미확인 개인 장소(`custom_name/category/region`). `(user_id, sauna_id)` 유일 | 본인만 |
+| `user_places` | 개인 장소. `sauna_id`가 비어 있으면 위치 미확인 개인 장소(`custom_name/category/region`). `(user_id, sauna_id)` 유일. `rating`은 나의 평점의 유일한 원본, `hidden_from_profile`은 공개 프로필 숨김 | 본인만 |
 | `visits` | 완료 방문. 날짜·시간·만족도(1–5)·금액·동행·메모, `import_reference`(사용자별 유일) | 본인만 |
 | `wishlists` | 방문 예정. 장소당 진행 중(`planned`) 1건, 완료 시 `completed_visit_id` | 본인만 |
 | `floor_plans` | 개인 평면도 원본. `canvas_data` JSON, 층·공간 구분·정렬, 복제 출처(`source_publication_id`, `source_author_name`) | 본인만 |
 | `floor_plan_publications` | 공개 스냅샷. 원본 1개당 1개, `version`, `status`(published/unpublished/hidden), `like_count` | `published`는 누구나 조회. 쓰기는 RPC 전용 |
 | `floor_plan_likes` | “도움이 됐어요”. (공개본, 사용자) 유일, 트리거로 집계 | 본인 것만 조회·추가·삭제 |
-| `reviews` | 사우나별 공개 평가(사용자당 1개) | 누구나 조회, 본인만 작성·수정(평점·내용 열만)·삭제 |
+| `reviews` | 사우나별 평가(사용자당 1개). `rating`은 `user_places.rating` 복사본(트리거), `content` 150자, `is_rating_public`/`is_review_public`, `visit_verified`(방문 트리거) | 본인·관리자만 직접 조회. 공개 목록·집계는 `sauna_reviews`·`sauna_review_stats` 함수로만. 본인만 작성·수정(내용·공개 여부 열만)·삭제 |
+| `moderation_actions` | 신고 처리 이력 | 관리자만 |
 | `reports` | 신고 | 본인 신고 작성·조회, 관리자 전체 |
 | `sauna_suggestions` | 정보 수정 제안 | 본인 작성·조회, 관리자 처리 |
 | `import_batches` | 가져오기 배치(원본 해시로 멱등) | 본인 조회 |
 
-뷰 `sauna_directory`(security_invoker)는 사우나에 공개 평면도 수·리뷰 수·평균 평점을 붙여 탐색 화면에 씁니다. 개인 방문 정보는 포함하지 않습니다.
+뷰 `sauna_directory`(security_invoker)는 사우나에 공개 평면도 수, 공개 평점 수·평균(소수 1자리), 공개 한줄평 수를 붙여 홈 목록에 씁니다(집계는 `sauna_review_stats`). 개인 방문 정보는 포함하지 않습니다.
 
 ### 소유권 트리거
 
@@ -63,7 +65,13 @@
 | `link_place_to_sauna(place, sauna)` | 위치 미확인 장소를 공용 사우나에 연결. 이미 같은 사우나 장소가 있으면 기록을 병합 |
 | `import_records(hash, payload)` | 가져오기. 사용자별 advisory lock, 같은 해시는 `already_imported`, 방문 단위 참조키로 중복 무시, 실패 시 전체 롤백 |
 | `find_sauna_candidates(name, lat, lng, external_id, address, parcel_address)` | 중복 등록 후보: 외부 장소 ID 일치 / 같은 주소(도로명·지번, 공백·괄호 참고항목 무시) / 같은 이름 / 150m 이내 / 비슷한 이름. 뒤 두 인자는 선택 |
-| `resolve_report(id, action, note)` | 관리자: 대상 숨김·복구·기각 |
+| `resolve_report(id, action, note)` | 관리자: 대상(목욕탕·도면·한줄평·프로필) 숨김·복구·기각, `moderation_actions`에 기록 |
+| `public_profile`, `public_profile_places`, `public_profile_reviews`, `public_profile_plans` | 공개 프로필 조회. 공개 설정·장소 숨김·운영 상태를 서버에서 확인하고 지정 열만 반환. `preview`는 본인만 |
+| `search_profiles(q, limit, offset)` | 공개·검색 허용 사용자만, 닉네임·아이디로 검색(2~30자, 최대 20개씩) |
+| `sauna_reviews(sauna, sort, limit, offset)` | 공개 평점·한줄평 목록(방문 검증된 것만) |
+| `get_my_profile()`, `admin_report_target(type, id)` | 본인 프로필 전체 / 관리자용 신고 대상 미리보기 |
+
+소셜 기능의 상세 규칙은 [SOCIAL.md](SOCIAL.md)를 봅니다.
 | `resolve_suggestion(id, accept)` | 관리자: 수정 제안 반영·반려 |
 | `delete_my_account()` | 본인 계정과 모든 개인 기록 삭제(연쇄 삭제) |
 

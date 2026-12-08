@@ -232,7 +232,7 @@ export function BathhouseExplorer() {
           )}
           {mapStatus === 'error' && (
             <p className="explorer-map-error" data-testid="map-unavailable">
-              지도를 불러오지 못했습니다. 아래 목록에서 검색 결과를 볼 수 있습니다.
+              지도를 불러오지 못했습니다. 목록에서 검색 결과를 볼 수 있습니다.
             </p>
           )}
           {selected && <MarkerSummary s={selected} visits={mine.get(selected.id)?.visitCount ?? 0} onClose={() => setSelectedId(null)} />}
@@ -242,11 +242,11 @@ export function BathhouseExplorer() {
             <p className="num">
               목욕탕 {list.length.toLocaleString('ko-KR')}곳{list.length > points.length && ` · 위치 미확인 ${list.length - points.length}곳`}
             </p>
-            <Select value={sort} onChange={(e) => (e.target.value === 'distance' && !origin ? nearMe() : set({ sort: e.target.value === 'name' ? null : e.target.value }))} aria-label="정렬" className="h-9 w-auto" data-testid="explorer-sort">
-              {(Object.keys(SORT_LABEL) as Sort[]).map((k) => (
+            <Select value={sort} onChange={(e) => set({ sort: e.target.value === 'name' ? null : e.target.value })} aria-label="정렬" className="h-9 w-auto" data-testid="explorer-sort">
+              {/* 거리순은 '내 주변'으로 위치를 받은 뒤에만 보입니다. */}
+              {(Object.keys(SORT_LABEL) as Sort[]).filter((k) => k !== 'distance' || origin).map((k) => (
                 <option key={k} value={k}>
                   {SORT_LABEL[k]}
-                  {k === 'distance' && !origin ? ' (위치 필요)' : ''}
                 </option>
               ))}
             </Select>

@@ -58,7 +58,7 @@ export function CollectionPage({ initialTab }: { initialTab?: Tab }) {
         }
       />
       <p className="px-5 text-[13px] text-mute num lg:px-8" data-testid="collection-summary">
-        수집한 탕 <b className="text-ink">{visited.length}</b>곳 · 누적 한탕 <b className="text-ink">{total}</b>회
+        수집한 탕 <b className="text-ink" data-value>{visited.length}</b>곳 · 누적 한탕 <b className="text-ink">{total}</b>회
       </p>
       <div className="px-5 pt-4 lg:px-8">
         <PlaceGrid summaries={atlas.summaries} initialFavorite={favoriteOnly} />
@@ -75,7 +75,8 @@ function PlaceGrid({ summaries, initialFavorite }: { summaries: PlaceSummary[]; 
   const [region, setRegion] = useState('');
   const [category, setCategory] = useState<Category | ''>('');
   const [favorite, setFavorite] = useState(initialFavorite);
-  const base = summaries.filter((s) => s.visitCount > 0 || !s.wishlist);
+  // 도감 = 한탕 완료(방문 1회 이상)한 장소만. 계획·미방문 장소는 한탕 계획에서 봅니다.
+  const base = summaries.filter((s) => s.visitCount > 0);
   const regions = [...new Set(base.map((s) => provinceOf(s.region) ?? '지역 미확인'))].sort();
 
   const list = useMemo(() => {
@@ -105,7 +106,7 @@ function PlaceGrid({ summaries, initialFavorite }: { summaries: PlaceSummary[]; 
       <div className="collection-filters mb-4 grid gap-2">
         <label className="relative min-w-0">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-mute" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="컬렉션 검색" aria-label="컬렉션 검색" className="h-10 w-full rounded-md border border-line-strong bg-surface pr-3 pl-9 text-[15px] focus:border-pine focus:outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="도감에서 찾기" aria-label="도감 검색" className="h-10 w-full rounded-md border border-line-strong bg-surface pr-3 pl-9 text-[15px] focus:border-pine focus:outline-none" />
         </label>
         <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
           <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-10 w-full min-w-0" aria-label="정렬">

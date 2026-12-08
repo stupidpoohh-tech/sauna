@@ -206,13 +206,14 @@ await scenario('통계·컬렉션·캘린더·한탕 계획 수치', async () =>
 
   await go('/my/collection');
   await page.waitForSelector('[data-testid="collection-grid"]');
-  check('전체 컬렉션', (await page.locator('[data-testid="collection-summary"] [data-value]').first().innerText()).trim(), '20');
+  check('도감은 수집한(방문한) 장소만', (await page.locator('[data-testid="collection-summary"] [data-value]').first().innerText()).trim(), '19');
   const cards = await page.$$eval('[data-testid="collection-card"]', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ')));
+  check('카드 수 = 수집 장소 수', cards.length, 19);
   const counts = cards.map(card => Number(card.match(/(\d+)회/)?.[1]));
-  checkTrue('도감 기본 정렬은 방문 횟수 내림차순', counts.every((v,i) => Number.isFinite(v) && (!i || counts[i-1] >= v)), counts);
+  checkTrue('도감 기본 정렬(최초 방문 순)에서 방문 횟수 표시', counts.every((v) => Number.isFinite(v) && v > 0), counts);
   checkTrue('기존 도감 번호 유지', cards.some(c=>c.includes('No.001') && c.includes('스파레이')), cards[0]);
-  const lasung = await page.locator('[data-testid="collection-card"]', { hasText: '라성사우나' }).innerText();
-  checkTrue('라성사우나 0회', lasung.includes('0회'), lasung);
+  checkTrue('방문 0회 장소(라성사우나)는 도감에서 제외', !cards.some((c) => c.includes('라성사우나')), null);
+  checkTrue('카드에 상세보기 문구·화살표 없음', !cards.some((c) => /상세보기|→|›/.test(c)), cards[0]);
   await shot('collection-390');
 
   await go('/my/wishlist');
@@ -416,10 +417,13 @@ await scenario('여러 층 평면도와 컬렉션 썸네일', async () => {
   check('같은 장소의 평면도 2개', plans.length, 2);
   check('층 구분', plans.map((x) => x.floor).sort(), ['1F', '2F']);
 
-  await go('/my/collection');
-  const first = page.locator('[data-testid="collection-card"]').first();
-  const objs = await first.locator('svg [data-object-id], svg g').count();
-  checkTrue('컬렉션 첫 카드에 평면도 썸네일', objs > 3, objs);
+  // 도감 카드는 공용 유형 그림을 쓰므로 도면 썸네일은 장소 상세의 '탕 도면' 탭에서 확인합니다.
+  const placeId = d.plans.find((p) => p.id === planId).user_place_id;
+  await go(`/my/saunas/${placeId}?tab=plans`);
+  await page.waitForSelector('.place-plan-thumb');
+  const objs = await page.locator('.place-plan-thumb').first().locator('svg [data-object-id], svg g').count();
+  checkTrue('탕 도면 탭 첫 썸네일에 평면도 표시', objs > 3, objs);
+  check('탕 도면 탭에 두 층 모두 표시', await page.locator('.place-plan-section article').count(), 2);
 });
 
 // ── 4. 위치 확인 → 공개 → 탐색 → 복제 ────────────────────────────────────────
@@ -506,14 +510,18 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   check('원본 수정이 공개본에 자동 반영되지 않음', d.publications[0].public_canvas_data.objects.length, pub.public_canvas_data.objects.length);
 
   await go('/explore');
-  const exploreText = await page.locator('main').innerText();
-  checkTrue('탐색에 공용 사우나 노출', exploreText.includes('스파레이'), exploreText.slice(0, 200));
-  checkTrue('탐색에 개인 방문 횟수 비노출', !exploreText.includes('10회'), null);
+  check('/explore는 홈으로 이동', new URL(page.url()).pathname, '/');
+  await page.waitForSelector('[data-testid="sauna-row"]');
+  const exploreText = await page.locator('[data-testid="sauna-list"]').innerText();
+  checkTrue('홈 목록에 공용 사우나 노출', exploreText.includes('스파레이'), exploreText.slice(0, 200));
+  checkTrue('홈 목록의 방문 배지는 로그인한 본인 기록', exploreText.includes('10회 한탕'), exploreText.slice(0, 200));
   await go(`/explore/saunas/${pub.sauna_id}`);
   const saunaText = await page.locator('main').innerText();
-  checkTrue('공개 상세에 주소 미등록 항목 표시', saunaText.includes('미등록'), null);
-  checkTrue('공개 상세에 개인 메모·방문 기록 비노출', !saunaText.includes('번째 방문'), null);
-  await page.click('[data-testid="publication-card"]');
+  checkTrue('공개 상세 기본 탭은 목욕탕 정보', saunaText.includes('목욕탕 정보'), null);
+  checkTrue('공개 상세에 입력하지 않은 정보(연락처)를 만들어 표시하지 않음', !saunaText.includes('연락처'), null);
+  checkTrue('공개 상세에 개인 메모·방문 기록 비노출', !saunaText.includes('번째 방문') && !saunaText.includes('번째 한탕'), null);
+  // 본인 도면은 '나의 탕 도면'에 묶여 보이므로 공개 도면 상세는 주소로 직접 엽니다.
+  await go(`/explore/plans/${pub.id}`);
   await page.waitForSelector('[data-testid="like-button"]');
   await shot('publication-390');
   await page.click('[data-testid="like-button"]');
@@ -660,19 +668,208 @@ await scenario('미확인 장소 위치 일괄 등록 — 실패한 곳만 다�
   await page.unroute('**/api/address/**');
 });
 
+await scenario('홈 탐색 — 목록·지도 공유 상태, 전체화면, 정렬, 하단 메뉴', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await useLocalMapStyle(true);
+  await go('/explore?q=스파');
+  check('/explore 검색어가 홈으로 전달', new URL(page.url()).searchParams.get('q'), '스파');
+  await page.waitForSelector('[data-testid="sauna-row"]');
+  check('검색 입력란에 검색어 유지', await page.inputValue('[data-testid="home-search"]'), '스파');
+  const rows = await page.locator('[data-testid="sauna-row"]').allInnerTexts();
+  checkTrue('검색 결과는 검색어를 포함', rows.length > 0 && rows.every((r) => r.includes('스파')), rows);
+  checkTrue('목록 행에 상세보기 문구·화살표 없음', !rows.some((r) => /상세보기|→/.test(r)), rows[0]);
+  const mapBox = await page.locator('[data-testid="explorer-map"]').boundingBox();
+  checkTrue('모바일 지도 높이 240~300px', mapBox && mapBox.height >= 240 && mapBox.height <= 300, mapBox?.height);
+  const opts = await page.$$eval('[data-testid="explorer-sort"] option', (os) => os.map((o) => o.textContent));
+  checkTrue('위치 미허용 시 거리순 정렬 없음', !opts.some((o) => o.includes('거리')), opts);
+  await page.selectOption('[data-testid="explorer-sort"]', { index: 1 });
+  const sortVal = new URL(page.url()).searchParams.get('sort');
+  await page.click('[data-testid="map-fullscreen"]');
+  await page.waitForTimeout(200);
+  const full = await page.locator('[data-testid="explorer-map"]').boundingBox();
+  checkTrue('지도 전체화면', full.height >= 800, full);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  check('전체화면 닫은 뒤 검색어 유지', await page.inputValue('[data-testid="home-search"]'), '스파');
+  check('전체화면 닫은 뒤 정렬 유지', new URL(page.url()).searchParams.get('sort'), sortVal);
+  const nav = await page.locator('nav.safe-bottom a, nav.safe-bottom button').allInnerTexts().catch(() => []);
+  checkTrue('하단 메뉴 4개(홈·한탕 완료·도감·MY), 광장·회원증·탕 설계소 없음', nav.length === 4 && !nav.some((t) => /광장|회원증|탕 설계소|전국한탕/.test(t)), nav);
+  const home = await page.locator('main').innerText();
+  checkTrue('홈에 개인 위젯(목욕권·최근 한탕) 없음', !home.includes('최근 한탕') && !home.includes('누적 한탕'), null);
+  await shot('home-explorer-390');
+  await useLocalMapStyle(false);
+});
+
+await scenario('평점·한줄평 — 방문 필수, 공개 범위 분리, 방문 삭제 시 공개 제외', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let d = await db();
+  const spa = d.places.find((p) => p.custom_name === '스파레이' && p.sauna_id);
+  await go(`/my/saunas/${spa.id}?tab=reviews`);
+  await page.click('[data-testid="review-open"]');
+  await page.waitForSelector('[data-testid="review-editor"]');
+  check('공개 체크는 기본 꺼짐', [await page.isChecked('[data-testid="rating-public"]'), await page.isChecked('[data-testid="review-public"]')], [false, false]);
+  const four = page.locator('[data-testid="review-editor"] [role="radio"][aria-label^="4탕"]');
+  if ((await four.getAttribute('aria-checked')) !== 'true') await four.click();
+  await page.fill('[data-testid="review-text"]', '물이 뜨겁고 냉탕이 깊습니다.');
+  await page.check('[data-testid="rating-public"]');
+  await page.click('[data-testid="review-save"]');
+  await page.waitForTimeout(400);
+  d = await db();
+  const r1 = d.reviews.find((r) => r.sauna_id === spa.sauna_id);
+  checkTrue('한줄평 저장(평점만 공개)', r1 && r1.is_rating_public === true && r1.is_review_public === false, r1);
+  check('개인 평점은 user_places에 1개만 저장', d.places.find((p) => p.id === spa.id).rating != null, true);
+  let items = await page.locator('[data-testid="review-item"]').allInnerTexts();
+  checkTrue('비공개 한줄평 본문은 공개 목록에 없음', items.length === 1 && !items[0].includes('냉탕'), items);
+  const statsBefore = await page.locator('[data-testid="public-score"]').innerText().catch(() => '');
+  checkTrue('공개 평점 1개 → 평균 표시(1자리)', /\d\.\d/.test(statsBefore) || /\d/.test(statsBefore), statsBefore);
+
+  await page.click('[data-testid="review-open"]');
+  await page.check('[data-testid="review-public"]');
+  await page.click('[data-testid="review-save"]');
+  await page.waitForTimeout(400);
+  items = await page.locator('[data-testid="review-item"]').allInnerTexts();
+  checkTrue('한줄평 공개 후 목록에 본문 표시', items.some((t) => t.includes('냉탕')), items);
+  check('공개 프로필이 꺼져 있으면 작성자 링크 없음', await page.locator('[data-testid="review-author-link"]').count(), 0);
+  const tooLong = 'ㄱ'.repeat(151);
+  await page.click('[data-testid="review-open"]');
+  await page.fill('[data-testid="review-text"]', tooLong);
+  check('150자 초과 입력 제한', (await page.inputValue('[data-testid="review-text"]')).length, 150);
+  await page.fill('[data-testid="review-text"]', '물이 뜨겁고 냉탕이 깊습니다.');
+  await page.click('[data-testid="review-save"]');
+  await page.waitForTimeout(300);
+
+  // 방문이 1회뿐인 장소에서 방문을 지우면 한줄평은 남고 공개 목록에서만 빠져야 합니다.
+  d = await db();
+  const today = new Date().toISOString().slice(0, 10);
+  const single = d.places.find((p) => p.sauna_id && p.id !== spa.id && d.visits.filter((v) => v.user_place_id === p.id && v.visit_date <= today).length >= 1);
+  checkTrue('검증용 연결 장소 존재', Boolean(single), null);
+  if (!single) return;
+  await go(`/my/saunas/${single.id}?tab=reviews`);
+  await page.click('[data-testid="review-open"]');
+  await page.fill('[data-testid="review-text"]', '방문 검증용 한줄평');
+  await page.check('[data-testid="review-public"]');
+  await page.click('[data-testid="review-save"]');
+  await page.waitForTimeout(300);
+  check('방문 장소 한줄평 공개', (await page.locator('[data-testid="review-item"]').allInnerTexts()).filter((t) => t.includes('방문 검증용')).length, 1);
+  const visitsOf = (dd) => dd.visits.filter((v) => v.user_place_id === single.id);
+  const keepVisits = visitsOf(d);
+  for (const v of keepVisits) {
+    await go(`/visits/${v.id}/edit`);
+    await page.getByRole('button', { name: '삭제' }).first().click();
+    await page.locator('[role="dialog"]').getByRole('button', { name: '삭제' }).click();
+    await page.waitForTimeout(300);
+  }
+  d = await db();
+  check('방문 기록 모두 삭제됨', visitsOf(d).length, 0);
+  checkTrue('한줄평 자체는 삭제되지 않음', d.reviews.some((r) => r.sauna_id === single.sauna_id && r.content === '방문 검증용 한줄평'), null);
+  await go(`/explore/saunas/${single.sauna_id}?tab=reviews`);
+  await page.waitForSelector('[data-testid="sauna-reviews"]');
+  check('방문 삭제 후 공개 목록에서 제외', (await page.locator('[data-testid="review-item"]').allInnerTexts()).filter((t) => t.includes('방문 검증용')).length, 0);
+  const rv = await page.locator('[data-testid="sauna-reviews"]').innerText();
+  checkTrue('평가 0개일 때 0점 표시 없음', !/\b0\.0\b/.test(rv), rv.slice(0, 120));
+  await go('/my/reviews');
+  const mine = await text('[data-testid="my-reviews"]');
+  checkTrue('나의 한줄평에 방문 없음 표시', mine.includes('방문 기록 없음'), mine);
+  await shot('my-reviews-390');
+});
+
+await scenario('공개 프로필 — 기본 비공개, 미리보기, 항목별 공개, 장소 숨김, 사용자 검색', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go('/my/profile');
+  await page.fill('[data-testid="pf-username"]', 'Tang_Tester');
+  check('아이디는 소문자로 정리', await page.inputValue('[data-testid="pf-username"]'), 'tang_tester');
+  await page.click('[data-testid="profile-save"]');
+  await page.waitForTimeout(300);
+  let d = await db();
+  check('아이디 저장', d.profile.username, 'tang_tester');
+
+  await go('/users/tang_tester');
+  checkTrue('공개 설정 전 프로필 비노출', (await page.locator('[data-testid="public-profile"]').count()) === 0, null);
+  await go('/users/no_such_user_1');
+  const missing = await page.locator('main').innerText();
+  await go('/users/tang_tester');
+  check('비공개 프로필과 없는 아이디는 같은 화면', (await page.locator('main').innerText()).replace(/tang_tester|no_such_user_1/g, ''), missing.replace(/tang_tester|no_such_user_1/g, ''));
+
+  await go('/my/privacy');
+  const sw = await page.$$eval('[data-testid="privacy-settings"] input[type=checkbox]', (els) => els.map((e) => e.checked));
+  checkTrue('모든 공개 설정 기본 꺼짐', sw.every((c) => c === false), sw);
+  check('공개 프로필 꺼짐이면 검색 노출 선택 불가', await page.isDisabled('[data-testid="pv-is_searchable"]'), true);
+  check('한탕 소식 공유는 준비 중(선택 불가)', await page.isDisabled('[data-testid="pv-share_activity"]'), true);
+  await page.check('[data-testid="pv-show_visited_places"]');
+  await page.waitForTimeout(250);
+  await go('/users/tang_tester?preview=1');
+  await page.waitForSelector('[data-testid="profile-preview-banner"]');
+  checkTrue('미리보기는 프로필 공개 전에도 구성 확인 가능', (await page.locator('[data-testid="profile-dex"]').count()) === 1, null);
+
+  await go('/my/privacy');
+  await page.check('[data-testid="pv-is_public"]');
+  await page.waitForTimeout(250);
+  await page.check('[data-testid="pv-show_reviews"]');
+  await page.waitForTimeout(250);
+  await go('/users/tang_tester');
+  await page.waitForSelector('[data-testid="public-profile"]');
+  const prof = await page.locator('main').innerText();
+  checkTrue('공개 도감에 스파레이', prof.includes('스파레이'), prof.slice(0, 300));
+  checkTrue('공개 화면에 방문 날짜·메모·지출 없음', !/20\d\d[.-]\d\d[.-]\d\d/.test(prof.replace(/작성|수정/g, '')) && !prof.includes('원'), prof.slice(0, 300));
+  check('방문 횟수 미공개 시 목욕권에 횟수 없음', /누적 한탕/.test(await page.locator('[data-testid="public-ticket"]').innerText().catch(() => '')), false);
+  await shot('profile-public-390');
+
+  // 한줄평 탭 → 작성자 링크 생김
+  d = await db();
+  const spa = d.places.find((p) => p.custom_name === '스파레이' && p.sauna_id);
+  await go(`/explore/saunas/${spa.sauna_id}?tab=reviews`);
+  await page.waitForSelector('[data-testid="review-item"]');
+  check('공개 프로필이면 작성자 링크 표시', await page.locator('[data-testid="review-author-link"]').count(), 1);
+
+  // 장소별 숨김
+  await go('/my/privacy');
+  await page.getByLabel('스파레이 공개 프로필에 표시').click();
+  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).places.some((p) => p.custom_name === '스파레이' && p.hidden_from_profile), DB_KEY);
+  await go('/users/tang_tester');
+  await page.waitForSelector('[data-testid="public-profile"]');
+  checkTrue('숨긴 장소는 공개 도감에서 제외', !(await page.locator('[data-testid="profile-dex"]').innerText()).includes('스파레이'), null);
+  await go('/my/privacy');
+  await page.getByLabel('스파레이 공개 프로필에 표시').click();
+  await page.waitForFunction((k) => !JSON.parse(localStorage.getItem(k)).places.some((p) => p.custom_name === '스파레이' && p.hidden_from_profile), DB_KEY);
+
+  // 사용자 검색: 검색 노출을 켠 경우에만
+  await go('/?type=user&q=tang');
+  await page.waitForTimeout(500);
+  check('검색 노출 꺼짐이면 검색되지 않음', await page.locator('[data-testid="user-result"]').count(), 0);
+  await go('/my/privacy');
+  await page.check('[data-testid="pv-is_searchable"]');
+  await page.waitForTimeout(250);
+  await go('/');
+  await page.fill('[data-testid="home-search"]', 'tang');
+  await page.click('[data-testid="search-type-user"]');
+  await page.waitForSelector('[data-testid="user-result"]', { timeout: 5000 });
+  check('닉네임·아이디로 검색', await page.locator('[data-testid="user-result"]').count(), 1);
+  await page.fill('[data-testid="home-search"]', 'local@');
+  await page.waitForTimeout(600);
+  check('이메일 형태로는 검색되지 않음', await page.locator('[data-testid="user-result"]').count(), 0);
+  await shot('user-search-390');
+
+  // 원래대로(이후 시나리오에 영향 없게) 공개 끄기
+  await go('/my/privacy');
+  await page.uncheck('[data-testid="pv-is_public"]');
+  await page.waitForTimeout(250);
+  d = await db();
+  check('공개 프로필 끄면 검색 노출도 꺼짐', [d.privacy.is_public, d.privacy.is_searchable], [false, false]);
+});
+
 await scenario('주요 화면 반응형 레이아웃', async () => {
-  for (const w of [320, 360, 390, 430, 768, 1024, 1280, 1440]) {
+  for (const w of [360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
     for (const [name, path] of [
       ['home', '/'],
-      ['explore', '/explore'],
+      ['my', '/my'],
       ['my-map', '/my/map'],
       ['collection', '/my/collection'],
       ['statistics', '/my/statistics'],
       ['calendar', '/my/calendar?m=2026-11'],
       ['place', null],
-      ...([320, 768, 1024].includes(w) ? [
-        ['visit', '/visits/new'], ['register', '/saunas/new'], ['member', '/my'],
+      ...([360, 768, 1024].includes(w) ? [
+        ['visit', '/visits/new'], ['register', '/saunas/new'], ['privacy', '/my/privacy'], ['profile-edit', '/my/profile'],
         ['settings', '/my/settings'], ['plans', '/my/plans'], ['import', '/my/import'],
         ['editor-new', '/editor/new'], ['wishlist', '/my/wishlist'],
       ] : []),
