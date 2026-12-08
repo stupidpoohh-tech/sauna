@@ -1,0 +1,4 @@
+# Optional example for manual deployment. Git builds use the Pages dashboard settings.
+name = "sauna-alert"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"

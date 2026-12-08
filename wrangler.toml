@@ -1,4 +1,0 @@
-# Cloudflare Pages (Git 연동 배포 시 대시보드 설정이 우선합니다. 이 파일은 `wrangler pages deploy`용 참고 설정입니다.)
-name = "sauna-atlas"
-pages_build_output_dir = "dist"
-compatibility_date = "2026-12-01"
