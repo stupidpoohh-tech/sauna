@@ -4,9 +4,9 @@
 
 | 묶음 | 명령 | 결과 |
 |---|---|---|
-| 단위 | `npm run test` | 5개 파일 · **67개 통과** (주소 서버 로직 21개 포함) |
+| 단위 | `npm run test` | 5개 파일 · **71개 통과** (주소 서버 로직 21개 포함) |
 | DB(RLS·RPC) | `bash tests/db/reset.sh && REQUIRE_DB=1 npm run test:db` | 2개 파일 · **19개 통과** |
-| 브라우저 E2E | `npm run build && npm run test:e2e` | **12개 시나리오 · 138개 검사 통과** |
+| 브라우저 E2E | `npm run build && npm run test:e2e` | **12개 중 11개 시나리오 통과**. 실패 1건(시나리오 8 후반: 공개 상세의 ‘미등록’ 문구·`publication-card`)은 주소 기능을 넣기 전 원격 코드(1c0d8d0)에서도 똑같이 실패하는 기존 문제입니다(상세 화면 리디자인 이후 테스트 선택자 불일치로 보임). 주소 등록 단계의 검사는 모두 통과합니다 |
 | 타입·빌드 | `npm run build` (앱 + 서버 함수 타입 검사 포함) | 통과 |
 | 서버 함수 번들 | `npx wrangler pages functions build` | 통과 |
 | 서버 함수 실행 | `wrangler pages dev dist` + 가짜 상위 서버 | status·search·coord·입력 오류 응답 확인 (아래 5절) |
