@@ -30,12 +30,7 @@ export async function createAtlasMap(container, signal, deselect) {
   signal.throwIfAborted();
   const map = new sdk.Map({
     container, center: [126.978, 37.5665], zoom: 11,
-    style: import.meta.env.VITE_MAP_STYLE_URL || {
-      version: 8,
-      sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19,
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' } },
-      layers: [{ id: 'base', type: 'raster', source: 'osm' }]
-    }
+    style: import.meta.env.VITE_MAP_STYLE_URL || '/maps/hantang-style.json'
   });
   const observer = new ResizeObserver(() => map.resize());
   observer.observe(container);
@@ -45,13 +40,16 @@ export async function createAtlasMap(container, signal, deselect) {
     const finish = error => {
       clearTimeout(timer);
       map.off('load', ready);
+      map.off('error', failed);
       signal.removeEventListener('abort', cancelled);
       if (error) reject(error); else resolve();
     };
     const ready = () => finish();
+    const failed = event => finish(event.error ?? new Error('Map resources unavailable'));
     const cancelled = () => finish(new Error('Map closed'));
     const timer = setTimeout(() => finish(new Error('Map timed out')), 15000);
     signal.addEventListener('abort', cancelled, { once: true });
+    map.on('error', failed);
     map.once('load', ready);
   });
   map.on('click', deselect);
@@ -82,7 +80,8 @@ export async function createAtlasMap(container, signal, deselect) {
           if (group.length === 1) element = render(p);
           else {
             element = document.createElement('button');
-            element.className = 'rounded-full bg-pine px-3 py-2 text-white shadow-float';
+            element.type = 'button';
+            element.className = 'atlas-cluster';
             element.textContent = String(group.length);
             element.setAttribute('aria-label', group.length + '개 장소 확대');
             element.onclick = e => { e.stopPropagation(); map.easeTo({ center: [p.lng,p.lat], zoom: map.getZoom() + 2 }); };

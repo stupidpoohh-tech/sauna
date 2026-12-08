@@ -6,12 +6,12 @@ import { Button, Field, Input, Notice } from '@/components/ui';
 import { Logo } from '@/components/layout/AppShell';
 
 function safeNext(next: string | null): string {
-  if (!next) return '/my/map';
+  if (!next?.startsWith('/')) return '/';
   try {
-    const d = decodeURIComponent(next);
-    return d.startsWith('/') && !d.startsWith('//') ? d : '/my/map';
+    const target = new URL(next, window.location.origin);
+    return target.origin === window.location.origin ? target.pathname + target.search + target.hash : '/';
   } catch {
-    return '/my/map';
+    return '/';
   }
 }
 

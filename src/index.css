@@ -97,21 +97,20 @@
 }
 
 /* Kakao map custom markers */
-.atlas-marker {
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  border-radius: 9999px;
-  font: 600 13px/1 var(--font-sans);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  user-select: none;
-  transition: transform 0.12s ease;
-}
-.atlas-marker[data-selected='true'] {
-  transform: translate(-50%, -50%) scale(1.12);
-}
-
+/* MapLibre positions the wrapper. Keep the button centered on its coordinate. */
+.atlas-marker, .atlas-cluster { display:grid; place-items:center; min-width:44px; min-height:44px; cursor:pointer; }
+.atlas-bath-symbol, .atlas-cluster { border-radius:50%; color:white; background:#0756AB; border:2px solid white; box-shadow:0 0 0 1px #0756AB,0 2px 5px #183a5933; }
+.atlas-bath-symbol { position:relative; display:grid; place-items:center; width:var(--marker-size,32px); height:var(--marker-size,32px); font: bold 22px/1 sans-serif; }
+.atlas-marker[data-outline=true] .atlas-bath-symbol { color:#0756AB; background:white; border-color:#0756AB; }
+.atlas-marker[data-planned=true] .atlas-bath-symbol { border-style:dashed; }
+.atlas-marker[data-selected=true] .atlas-bath-symbol { outline:3px solid #ED4037; outline-offset:1px; }
+.atlas-visit-count,.atlas-favorite { position:absolute; border-radius:99px; font:bold 11px/15px sans-serif; }
+.atlas-visit-count { top:-5px; right:-7px; padding:0 4px; background:white; color:#0756AB; border:1px solid #0756AB; }
+.atlas-favorite { left:-5px; bottom:-3px; color:#76501e; background:#fff2c7; }
+.atlas-cluster { min-width:44px; font-weight:800; border:4px double white; }
+.atlas-controls { color:#0756AB; border-color:#afc2d4; }
+.atlas-controls button { color:inherit; background:white; }
+.atlas-controls button + button { border-top:1px solid #dbe3e8; }
 
 /* Bathhouse enamel signage and blue tile accents. */
 .brand-logo { width: 188px; height: 62px; object-fit: contain; }
@@ -151,7 +150,8 @@
 .specimen {display:grid;place-content:center;justify-items:center;aspect-ratio:1;background:#eaf1ed;border-radius:4px;} .specimen small {font-size:10px;color:#425361;}
 .member-pass {margin:20px 16px 0;border-left:8px solid #0756ab;background:#fff5d7;}
 .visit-ticket {margin-top:24px;border-top:6px solid #0756ab;} .visit-ticket h1 {color:#ae292a;}
-.atlas-marker[data-selected=true] {outline:3px solid #ed4037;}
+
 @media(max-width:700px){.town-head nav {display:none}.town-hero {padding:16px}.town-hero p {font-size:11px}.town-scene span:first-child {max-width:140px;max-height:140px}.town-scene span:last-child {max-width:64px;max-height:64px;bottom:0}.town-links{grid-template-columns:repeat(3,1fr);gap:6px}.town-columns{grid-template-columns:1fr}.town-links a {flex-direction:row;gap:3px;font-size:12px;padding:4px}.town-links .pixel-art{max-width:34px;max-height:34px}.town-block{margin:0 0 8px}.town-head .brand-logo{width:134px}.specimen .pixel-art{max-width:80px;max-height:80px}}
 
 .town-account-links{display:flex;flex-wrap:wrap;gap:16px}.town-join{margin:18px 0;color:#425775;font-size:14px}.town-join a{color:#0756ab;font-weight:700}.ticket-date{width:100%;margin:14px 0 8px;padding-top:12px;border-top:1px dashed #a1aeb8;font-variant-numeric:tabular-nums}.visit-ticket>span:first-child{background:#b52b2e}.grid-paper{background-image:linear-gradient(to right,#a8cbe147 1px,transparent 1px),linear-gradient(to bottom,#a8cbe147 1px,transparent 1px)}
+
