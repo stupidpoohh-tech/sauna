@@ -1,9 +1,7 @@
-const env = import.meta.env;
-
-const supabaseUrl = (env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const supabaseAnonKey = (env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
-const kakaoJsKey = (env.VITE_KAKAO_JS_KEY as string | undefined)?.trim() || '';
-const localAllowed = (env.VITE_ENABLE_LOCAL_MODE as string | undefined)?.trim() !== 'false';
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
+const kakaoJsKey = (import.meta.env.VITE_KAKAO_JS_KEY as string | undefined)?.trim() || '';
+const localAllowed = (import.meta.env.VITE_ENABLE_LOCAL_MODE as string | undefined)?.trim() !== 'false';
 
 export type BackendMode = 'supabase' | 'local' | 'unconfigured';
 
