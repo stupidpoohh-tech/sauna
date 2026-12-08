@@ -7,7 +7,7 @@ import { useMyAtlas, useMyMutation } from '@/hooks/useAtlas';
 import { visitOrdinals } from '@/lib/domain/places';
 import { isValidISODate } from '@/lib/domain/dates';
 import { PlacePicker, resolvePlaceChoice, type PlaceChoice } from '@/components/PlacePicker';
-import { Button, ButtonLink, ConfirmDialog, ErrorState, Field, IconButton, Input, LoadingBlock, Notice, RatingInput, Segmented, Textarea } from '@/components/ui';
+import { Button, ButtonLink, ConfirmDialog, ErrorState, Field, IconButton, Input, LoadingBlock, Notice, Segmented, Textarea } from '@/components/ui';
 import type { Visit } from '@/lib/types';
 
 interface FormState {
@@ -169,11 +169,6 @@ export function VisitFormPage() {
         )}
         {isFuture && editing && <Notice tone="error">완료된 방문의 날짜를 미래로 바꿀 수 없습니다.</Notice>}
 
-              {!isFuture && (
-                <Field label="방문 만족도 · 몇 탕인가요?" optional>
-                  <RatingInput value={form.rating} onChange={(rating) => setForm({ ...form, rating })} />
-                </Field>
-              )}
         <div className="rounded-md border border-line bg-surface">
           <button type="button" onClick={() => setDetailsOpen((o) => !o)} className="flex w-full items-center justify-between px-4 py-3 text-[14px]" aria-expanded={detailsOpen}>
             <span>
@@ -251,7 +246,7 @@ function AfterSave({ placeId, kind, form, onAnother }: { form: FormState; placeI
       </span>
       <h1 className="mt-4 text-[20px] font-semibold">{kind === 'planned' ? '한탕 계획에 담았습니다' : '한탕 완료!'}</h1>
       <p className="ticket-date">{form.date} · {kind === 'planned' ? '예정 입욕권' : '방문 입욕권'}</p>
-      {kind === 'visit' && <p className="text-sm text-mute">{[form.rating && '만족도 ' + form.rating + '탕', form.amount && Number(form.amount.replace(/,/g,'')).toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')}</p>}
+      {kind === 'visit' && <p className="text-sm text-mute">{[form.amount && Number(form.amount.replace(/,/g,'')).toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')}</p>}
       {s && (
         <p className="mt-1 text-[14px] text-mute">
           {s.name}

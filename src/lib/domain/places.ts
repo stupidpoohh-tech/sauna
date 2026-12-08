@@ -78,7 +78,7 @@ export function buildPlaceSummaries(input: {
       visitsThisYear: vs.filter((v) => v.visit_date.startsWith(year)).length,
       firstVisit: vs[0]?.visit_date ?? null,
       lastVisit: vs[vs.length - 1]?.visit_date ?? null,
-      avgRating: rated.length ? rated.reduce((s, v) => s + (v.rating ?? 0), 0) / rated.length : null,
+      avgRating: place.rating === undefined ? (rated.at(-1)?.rating ?? null) : place.rating,
       ratedCount: rated.length,
       totalSpent: spent.reduce((s, v) => s + (v.amount ?? 0), 0),
       spentCount: spent.length,

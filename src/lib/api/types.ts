@@ -53,7 +53,7 @@ export interface PlanInput {
   description?: string | null;
 }
 
-export type PlacePatch = Partial<Pick<UserPlace, 'custom_name' | 'custom_category' | 'custom_region' | 'is_favorite' | 'personal_note'>>;
+export type PlacePatch = Partial<Pick<UserPlace, 'custom_name' | 'custom_category' | 'custom_region' | 'is_favorite' | 'personal_note' | 'rating'>>;
 
 export interface AtlasApi {
   readonly mode: 'supabase' | 'local';

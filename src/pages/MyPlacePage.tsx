@@ -16,7 +16,7 @@ import { BlankPlan } from '@/components/plan/PlanSvg';
 import { PublishSheet } from '@/components/plan/PublishSheet';
 import { categoryLabel, OperatingTag } from '@/components/SaunaBits';
 import { NewFloorSheet } from '@/components/plan/PlanSheets';
-import { Button, ButtonLink, ConfirmDialog, EmptyState, ErrorState, Field, IconButton, Input, LoadingBlock, Notice, RatingDisplay, SectionTitle, Select, Sheet, Stat, Textarea } from '@/components/ui';
+import { Button, ButtonLink, ConfirmDialog, EmptyState, ErrorState, Field, IconButton, Input, LoadingBlock, Notice, RatingInput, SectionTitle, Select, Sheet, Stat, Textarea } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
 export function MyPlacePage() {
@@ -46,6 +46,7 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
   const timeline = visits.slice().sort((a, b) => b.visit_date.localeCompare(a.visit_date) || b.created_at.localeCompare(a.created_at));
   const facilities = plan ? facilitySummary(plan.canvas_data.objects) : [];
 
+  const rate = useMyMutation((rating: number | null) => api.updatePlace(s.place.id, { rating }), { success: "장소 평점을 저장했습니다." });
   const fav = useMyMutation(() => api.updatePlace(s.place.id, { is_favorite: !s.isFavorite }), { success: s.isFavorite ? '즐겨찾기에서 뺐습니다.' : '즐겨찾기에 추가했습니다.' });
   const wish = useMyMutation(() => api.createWishlist({ user_place_id: s.place.id }), { success: '방문 예정에 추가했습니다.' });
   const del = useMyMutation(() => api.deletePlace(s.place.id), { success: '장소와 관련 기록을 삭제했습니다.', onSuccess: () => navigate('/my/collection', { replace: true }) });
@@ -196,7 +197,7 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
           <div className="grid grid-cols-3 gap-4 rounded-md border border-line bg-surface p-4" data-testid="place-stats">
             <Stat label="누적 방문" value={`${s.visitCount}회`} />
             <Stat label="올해 방문" value={`${s.visitsThisYear}회`} />
-            <Stat label="평균 만족도" value={s.avgRating != null ? s.avgRating.toFixed(1) : '—'} sub={s.ratedCount ? `${s.ratedCount}회 기록` : '기록 없음'} />
+            <div><p className="mb-2 text-sm">이 장소의 한탕 평점</p><fieldset disabled={rate.isPending}><RatingInput value={s.avgRating} onChange={v=>rate.mutate(v)}/></fieldset></div>
             <Stat label="첫 방문" value={s.firstVisit ? formatDotDate(s.firstVisit) : '—'} className="col-span-1 [&>div:first-child]:text-[15px]" />
             <Stat label="최근 방문" value={s.lastVisit ? formatDotDate(s.lastVisit) : '—'} className="[&>div:first-child]:text-[15px]" />
             <Stat label="누적 지출" value={s.spentCount ? formatWon(s.totalSpent) : '—'} sub={s.spentCount ? `${s.spentCount}회 기록` : '기록 없음'} className="[&>div:first-child]:text-[15px]" />
@@ -217,7 +218,7 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
                         {formatDotDate(v.visit_date)} <span className="font-normal text-mute">· {ordinals.get(v.id)}번째 방문</span>
                       </p>
                       <p className="mt-0.5 flex flex-wrap gap-x-3 text-[12px] text-mute num">
-                        {v.rating != null && <RatingDisplay value={v.rating} />}
+                        
                         {v.amount != null && <span>{formatWon(v.amount)}</span>}
                         {v.companion && <span>{v.companion === 'alone' ? '혼자' : '함께'}</span>}
                         {v.visit_time && <span>{v.visit_time.slice(0, 5)}</span>}

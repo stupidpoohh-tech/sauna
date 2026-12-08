@@ -63,6 +63,7 @@ export interface SaunaDirectoryRow extends Sauna {
 }
 
 export interface UserPlace {
+  rating?: number | null;
   id: string;
   user_id: string;
   sauna_id: string | null;
