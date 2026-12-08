@@ -197,7 +197,7 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
           <div className="grid grid-cols-3 gap-4 rounded-md border border-line bg-surface p-4" data-testid="place-stats">
             <Stat label="누적 방문" value={`${s.visitCount}회`} />
             <Stat label="올해 방문" value={`${s.visitsThisYear}회`} />
-            <div><p className="mb-2 text-sm">이 장소의 한탕 평점</p><fieldset disabled={rate.isPending}><RatingInput value={s.avgRating} onChange={v=>rate.mutate(v)}/></fieldset></div>
+            <div className="col-span-full min-w-0"><p className="mb-2 text-sm">이 장소의 한탕 평점</p><fieldset disabled={rate.isPending}><RatingInput value={s.avgRating} onChange={v=>rate.mutate(v)}/></fieldset></div>
             <Stat label="첫 방문" value={s.firstVisit ? formatDotDate(s.firstVisit) : '—'} className="col-span-1 [&>div:first-child]:text-[15px]" />
             <Stat label="최근 방문" value={s.lastVisit ? formatDotDate(s.lastVisit) : '—'} className="[&>div:first-child]:text-[15px]" />
             <Stat label="누적 지출" value={s.spentCount ? formatWon(s.totalSpent) : '—'} sub={s.spentCount ? `${s.spentCount}회 기록` : '기록 없음'} className="[&>div:first-child]:text-[15px]" />
