@@ -5,9 +5,11 @@ export function createSaveQueue<T extends { planId: string | null; session: numb
   acknowledge: (snapshot: T) => void,
 ) {
   let pending: Promise<boolean> | null = null;
+  let pendingSession: number | null = null;
   return function save(): Promise<boolean> {
-    if (pending) return pending;
     const owner = read();
+    if (pending) return pendingSession === owner.session ? pending : pending.then(save, save);
+    pendingSession = owner.session;
     const run = async () => {
       while (true) {
         const current = read();
