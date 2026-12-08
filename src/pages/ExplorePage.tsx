@@ -212,11 +212,13 @@ function SelectedSaunaCard({ sauna, onClose }: { sauna: SaunaDirectoryRow; onClo
         <span className="num">공개 탕 도면 {sauna.public_plan_count}</span>
         <RatingDisplay value={sauna.avg_rating} count={sauna.review_count || undefined} />
       </div>
+      {top ? <Link to={'/explore/plans/'+top.id}><PlanThumb plan={top.public_canvas_data} title={top.title} className="mt-2 h-20 overflow-hidden rounded-md" /></Link> : sauna.public_plan_count === 0 && <p className="text-xs text-mute">도면 미등록</p>}
       {facilities.length > 0 && <p className="mt-1.5 truncate text-[12px] text-mute">{facilities.map((f) => `${f.label} ${f.count}`).join(' · ')}</p>}
       <div className="mt-4 flex gap-2">
         <ButtonLink to={`/explore/saunas/${sauna.id}`} variant="primary" className="flex-1">
           상세보기
         </ButtonLink>
+        <ButtonLink to={`/visits/new?sauna=${sauna.id}`}>한탕 완료</ButtonLink>
         <WishlistButton saunaId={sauna.id} />
       </div>
     </div>

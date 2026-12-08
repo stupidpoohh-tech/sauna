@@ -40,7 +40,7 @@ export function ModeBanner() {
   if (config.mode !== 'local') return null;
   return (
     <div className="border-b border-wood/70 bg-[#faf5ec] px-4 py-1.5 text-center text-[12px] text-[#6b5638]" data-testid="local-mode-banner">
-      로컬 체험 모드 · 서버(Supabase)가 연결되지 않아 이 브라우저에만 저장되며 다른 사용자와 공유되지 않습니다
+      {config.supabaseConfigured ? <>로컬 체험 모드를 사용 중입니다. 기록은 이 브라우저에 저장됩니다. <a className="underline" href="?backend=remote">서버 모드로 열기</a></> : '로컬 체험 모드 · 이 배포본에 Supabase 설정이 없어 기록을 이 브라우저에만 저장합니다.'}
     </div>
   );
 }

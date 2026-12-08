@@ -105,7 +105,7 @@ export function CalendarPage() {
                   <span className={cn('grid size-6 place-items-center rounded-full text-[13px] num', isToday && 'bg-ink text-surface')}>{Number(d.slice(8))}</span>
                   <span className="flex items-center gap-0.5">
                     {n > 0 && (
-                      <span className="grid h-4 min-w-4 place-items-center rounded-full bg-pine px-1 text-[10px] font-semibold text-white num">{n > 1 ? n : ''}</span>
+                      <span className="grid h-4 min-w-4 place-items-center rounded-sm bg-danger px-1 text-[10px] font-semibold text-white num">{n > 1 ? n : '♨'}</span>
                     )}
                     {p > 0 && <span className="size-3 rounded-full border-[1.5px] border-dashed border-wood" title="방문 예정" />}
                   </span>
@@ -115,7 +115,7 @@ export function CalendarPage() {
           </div>
           <div className="mt-2 flex items-center gap-4 text-[12px] text-mute">
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-full bg-pine" /> 방문 완료
+              <span className="size-3 rounded-sm bg-danger" /> 방문 완료
             </span>
             <span className="flex items-center gap-1.5">
               <span className="size-3 rounded-full border-[1.5px] border-dashed border-wood" /> 방문 예정

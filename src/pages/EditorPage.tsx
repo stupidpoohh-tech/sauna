@@ -191,7 +191,7 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
         </IconButton>
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => setMetaOpen(true)} className="block w-full min-w-0 rounded-md px-1.5 pt-0.5 text-left hover:bg-ink/5" data-testid="plan-title">
-            <span className="block truncate text-[14px] font-semibold">{meta.title || place?.name || '평면도'}</span>
+            <span className="block text-[10px] font-bold tracking-widest text-pine">탕 설계소</span><span className="block truncate text-[14px] font-semibold">{meta.title || place?.name || '평면도'}</span>
           </button>
           <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-[11px] text-mute">
             {meta.title && place?.name && <span className="truncate">{place.name}</span>}

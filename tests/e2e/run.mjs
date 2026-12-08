@@ -58,7 +58,7 @@ await new Promise((resolve, reject) => {
   server.on('exit', (c) => reject(new Error('preview exited ' + c)));
 });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: false });
 // external fonts/CDNs are unreachable in CI sandboxes; block them so pages settle quickly
 await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
@@ -422,9 +422,10 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
 
 // ── 5. 화면 크기별 스크린샷 ────────────────────────────────────────────────
 await scenario('반응형 스크린샷 (360 / 390 / 430 / 1440)', async () => {
-  for (const w of [360, 390, 430, 1440]) {
+  for (const w of [360, 390, 430, 768, 1280, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
     for (const [name, path] of [
+      ['home', '/'],
       ['explore', '/explore'],
       ['my-map', '/my/map'],
       ['collection', '/my/collection'],

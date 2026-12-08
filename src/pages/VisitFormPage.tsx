@@ -123,7 +123,7 @@ export function VisitFormPage() {
   if (!atlas) return null;
   if (visitId && !editing && !remove.isPending && !remove.isSuccess) return <ErrorState error={new Error('방문 기록을 찾을 수 없습니다.')} />;
 
-  if (saved) return <AfterSave placeId={saved.placeId} kind={saved.kind} onAnother={() => (setSaved(null), setChoice(null), setForm({ date: today, time: '', rating: null, amount: '', companion: '', memo: '' }))} />;
+  if (saved) return <AfterSave placeId={saved.placeId} kind={saved.kind} form={form} onAnother={() => (setSaved(null), setChoice(null), setForm({ date: today, time: '', rating: null, amount: '', companion: '', memo: '' }))} />;
 
   return (
     <div className="mx-auto max-w-xl pb-28 lg:pb-10">
@@ -235,7 +235,7 @@ export function VisitFormPage() {
   );
 }
 
-function AfterSave({ placeId, kind, onAnother }: { placeId: string; kind: 'visit' | 'planned'; onAnother: () => void }) {
+function AfterSave({ placeId, kind, form, onAnother }: { form: FormState; placeId: string; kind: 'visit' | 'planned'; onAnother: () => void }) {
   const { atlas } = useMyAtlas();
   const s = atlas?.byPlaceId.get(placeId);
   const ord = useMemo(() => {
@@ -250,6 +250,8 @@ function AfterSave({ placeId, kind, onAnother }: { placeId: string; kind: 'visit
         <Check className="size-6" />
       </span>
       <h1 className="mt-4 text-[20px] font-semibold">{kind === 'planned' ? '한탕 계획에 담았습니다' : '한탕 완료!'}</h1>
+      <p className="ticket-date">{form.date} · {kind === 'planned' ? '예정 입욕권' : '방문 입욕권'}</p>
+      {kind === 'visit' && <p className="text-sm text-mute">{[form.rating && '만족도 ' + form.rating + '/5', form.amount && Number(form.amount.replace(/,/g,'')).toLocaleString('ko-KR') + '원'].filter(Boolean).join(' · ')}</p>}
       {s && (
         <p className="mt-1 text-[14px] text-mute">
           {s.name}
