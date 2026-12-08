@@ -54,7 +54,7 @@ export function AppShell() {
   return (
     <div className="flex h-dvh flex-col lg:flex-row">
       {/* desktop sidebar */}
-      <aside className={cn(location.pathname === '/' && 'home-sidebar', 'hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex')}>
+      <aside className={cn((location.pathname === '/' || /^\/(my|explore)\/saunas\/[^/]+$/.test(location.pathname)) && 'home-sidebar', 'hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex')}>
         <div className="px-5 pt-6 pb-5">
           <NavLink to="/" aria-label="한탕주의보 홈">
             <Logo />

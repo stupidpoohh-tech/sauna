@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { centerOf, objectAABB, resizeObject, rotationFromPointer, normalizeAngle, snap } from './geometry';
+import { centerOf, contentBounds, objectAABB, resizeObject, rotationFromPointer, normalizeAngle, snap } from './geometry';
 import { applyShape, createObject, duplicateObjects, facilitySummary, repeatObjects, reorder } from './ops';
 import { compactPlan, normalizePlan, sanitizeForPublic } from './migrate';
 import { emptyPlan, type PlanObject } from './types';
@@ -178,5 +178,22 @@ describe('editor history', () => {
     useEditor.getState().undo();
     useEditor.getState().add([createObject('hot_bath', { x: 200, y: 200 }, emptyPlan())]);
     expect(useEditor.getState().future).toHaveLength(0);
+  });
+});
+
+
+describe('thumbnail bounds', () => {
+  it('includes rotated modules, walls and distant content without moving anything', () => {
+    const objects = [box({rotation:45}), box({id:'wall',type:'structure',subtype:'wall',x:1200,y:-100,width:10,height:400})];
+    const before = JSON.stringify(objects);
+    const b = contentBounds(objects)!;
+    expect(b.minY).toBe(-100);
+    expect(b.maxX).toBe(1210);
+    expect(b.minX).toBeLessThan(100);
+    expect(JSON.stringify(objects)).toBe(before);
+  });
+  it('handles empty and sparse drawings', () => {
+    expect(contentBounds([])).toBeNull();
+    expect(contentBounds([box()])).toEqual({minX:100,minY:100,maxX:300,maxY:200});
   });
 });

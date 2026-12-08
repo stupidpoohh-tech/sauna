@@ -371,7 +371,8 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   check('공용 사우나 1곳 생성', d.saunas.length, 1);
   check('방문 수 유지', d.visits.filter((v) => v.user_place_id === linked.id).length, 10);
 
-  await page.getByRole('button', { name: /공개하기/ }).first().click();
+  await page.getByRole('tab', {name:'탕 도면', exact:true}).click();
+  await page.getByRole('button', { name: '공개 설정', exact:true }).first().click();
   await page.fill('#pub-title', '스파레이 1층');
   await page.click('[data-testid="confirm-publish"]');
   await page.waitForTimeout(400);

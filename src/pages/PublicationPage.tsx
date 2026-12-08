@@ -58,7 +58,7 @@ export function PublicationPage() {
   return (
     <div className="mx-auto max-w-5xl pb-10">
       <div className="px-3 pt-3 lg:px-6">
-        <IconButton label="뒤로" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(`/explore/saunas/${p.sauna_id}`))}>
+        <IconButton label="뒤로" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(`/explore/saunas/${p.sauna_id}?tab=plans`))}>
           <ArrowLeft className="size-5" />
         </IconButton>
       </div>
@@ -69,7 +69,7 @@ export function PublicationPage() {
         </div>
         <div>
           {p.status !== 'published' && <p className="mb-2 text-[12px] text-danger">{p.status === 'hidden' ? '관리자가 비공개 처리한 평면도입니다.' : '공개 취소된 평면도입니다. 작성자에게만 보입니다.'}</p>}
-          <Link to={`/explore/saunas/${p.sauna_id}`} className="eyebrow hover:text-ink">
+          <Link to={`/explore/saunas/${p.sauna_id}?tab=plans`} className="eyebrow hover:text-ink">
             {p.sauna?.name ?? '사우나'}
           </Link>
           <h1 className="mt-1 text-[22px] font-semibold tracking-tight">{p.title || '제목 없음'}</h1>
