@@ -60,8 +60,9 @@ export function buildPlaceSummaries(input: {
 
   const summaries: PlaceSummary[] = places.map((place) => {
     const sauna = place.sauna ?? null;
-    const vs = (byPlace.get(place.id) ?? []).slice().sort((a, b) => a.visit_date.localeCompare(b.visit_date));
+    const vs = (byPlace.get(place.id) ?? []).slice().sort((a, b) => a.visit_date.localeCompare(b.visit_date) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
     const rated = vs.filter((v) => v.rating != null);
+    const rating = place.rating === undefined ? (rated.at(-1)?.rating ?? null) : place.rating;
     const spent = vs.filter((v) => v.amount != null);
     const hasLocation = sauna?.latitude != null && sauna?.longitude != null;
     return {
@@ -78,8 +79,8 @@ export function buildPlaceSummaries(input: {
       visitsThisYear: vs.filter((v) => v.visit_date.startsWith(year)).length,
       firstVisit: vs[0]?.visit_date ?? null,
       lastVisit: vs[vs.length - 1]?.visit_date ?? null,
-      avgRating: place.rating === undefined ? (rated.at(-1)?.rating ?? null) : place.rating,
-      ratedCount: rated.length,
+      avgRating: rating,
+      ratedCount: rating == null ? 0 : 1,
       totalSpent: spent.reduce((s, v) => s + (v.amount ?? 0), 0),
       spentCount: spent.length,
       collectionNumber: null,
@@ -132,7 +133,7 @@ export function visitOrdinals(visits: Visit[]): Map<string, number> {
   for (const list of byPlace.values()) {
     list
       .slice()
-      .sort((a, b) => a.visit_date.localeCompare(b.visit_date) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+      .sort((a, b) => a.visit_date.localeCompare(b.visit_date) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id) || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
       .forEach((v, i) => out.set(v.id, i + 1));
   }
   return out;

@@ -281,7 +281,7 @@ function Reviews({ saunaId }: { saunaId: string }) {
       <SectionTitle action={user && !editing && <Button size="sm" onClick={startEdit}>{mine ? '내 평가 수정' : '평가 남기기'}</Button>}>공개 평가</SectionTitle>
       {editing && (
         <div className="mb-4 space-y-3 rounded-md border border-line bg-surface p-4">
-          <Notice>공개 평가는 다른 사용자에게 닉네임과 함께 보입니다. 개인 방문 기록의 만족도와는 별개입니다.</Notice>
+          <Notice>공개 평가는 다른 사용자에게 닉네임과 함께 보입니다. 나만의 장소 평점과는 별개입니다.</Notice>
           <RatingInput value={rating} onChange={setRating} label="공개 평점" />
           <Textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={1000} placeholder="시설, 분위기, 청결 등 (선택)" />
           <div className="flex justify-end gap-2">

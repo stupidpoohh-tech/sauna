@@ -45,8 +45,8 @@ describe('stats', () => {
   it('sums spending only over visits with an amount', () => {
     expect(stats.spend).toMatchObject({ total: 19000, recordedVisits: 2, avgPerRecordedVisit: 9500 });
   });
-  it('averages ratings only over rated visits', () => {
-    expect(summaries.find((s) => s.place.id === 'p1')?.avgRating).toBe(4.5);
+  it('uses the latest legacy rating when a place has not migrated', () => {
+    expect(summaries.find((s) => s.place.id === 'p1')?.avgRating).toBe(5);
   });
   it('ignores visits dated after today', () => {
     const s = computeStats({ visits: [...visits, visit('p2', '2026-12-31')], summaries, today: T, categoryLabel: () => '' });
@@ -76,5 +76,16 @@ describe('places', () => {
     expect(markerSize(1)).toBeGreaterThanOrEqual(30);
     expect(markerSize(10)).toBeGreaterThan(markerSize(2));
     expect(markerSize(500)).toBe(60);
+  });
+});
+
+describe('place ratings', () => {
+  it('keeps a place rating independent of subsequent visit ratings', () => {
+    const result = buildPlaceSummaries({ places: [{...places[0], rating: 3}], visits: [...visits, visit('p1', '2026-12-07', {rating: 1})], wishlists: [], plans: [], today: T });
+    expect(result[0]).toMatchObject({avgRating: 3, ratedCount: 1, visitCount: 4});
+  });
+  it('does not revive historical ratings after clearing a place rating', () => {
+    const result = buildPlaceSummaries({places: [{...places[0], rating: null}], visits, wishlists: [], plans: [], today: T});
+    expect(result[0]).toMatchObject({avgRating: null, ratedCount: 0});
   });
 });

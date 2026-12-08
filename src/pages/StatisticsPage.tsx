@@ -93,10 +93,10 @@ export function StatisticsPage() {
         <RankBlock title="시설 유형별 방문" items={stats.categoryVisits} unit="회" />
         <RankBlock
           title="만족도가 높은 곳"
-          items={stats.topRated.map((t) => ({ key: t.placeId, label: t.name, value: t.value, to: `/my/saunas/${t.placeId}`, note: `${t.rated}회 평가` }))}
+          items={stats.topRated.map((t) => ({ key: t.placeId, label: t.name, value: t.value, to: `/my/saunas/${t.placeId}`, note: '장소 평점' }))}
           unit="점"
           max={5}
-          empty="만족도를 기록한 방문이 없습니다."
+          empty="평점을 매긴 장소가 없습니다."
         />
         <section>
           <h2 className="mb-3 text-[15px] font-semibold">첫 방문과 재방문</h2>
