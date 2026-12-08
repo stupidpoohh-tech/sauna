@@ -28,31 +28,70 @@ function loadSDK() {
 export async function createAtlasMap(container, signal, deselect) {
   const sdk = await loadSDK();
   signal.throwIfAborted();
-  const map = new sdk.Map({
-    container, center: [126.978, 37.5665], zoom: 11,
-    style: import.meta.env.VITE_MAP_STYLE_URL || '/maps/hantang-style.json'
-  });
-  const observer = new ResizeObserver(() => map.resize());
-  observer.observe(container);
-  const dispose = () => { observer.disconnect(); map.remove(); };
-  signal.addEventListener('abort', dispose, { once: true });
-  await new Promise((resolve, reject) => {
-    const finish = error => {
-      clearTimeout(timer);
-      map.off('load', ready);
-      map.off('error', failed);
-      signal.removeEventListener('abort', cancelled);
-      if (error) reject(error); else resolve();
-    };
-    const ready = () => finish();
-    const failed = event => finish(event.error ?? new Error('Map resources unavailable'));
-    const cancelled = () => finish(new Error('Map closed'));
-    const timer = setTimeout(() => finish(new Error('Map timed out')), 15000);
-    signal.addEventListener('abort', cancelled, { once: true });
-    map.on('error', failed);
-    map.once('load', ready);
-  });
-  map.on('click', deselect);
+  const fallback = 'https://tiles.openfreemap.org/styles/positron';
+  const override = import.meta.env.VITE_MAP_STYLE_URL?.trim();
+  const style = !override || override.replace(/\/$/, '') === fallback ? '/maps/hantang-style.json' : override;
+  async function open(style) {
+    const map = new sdk.Map({
+      container, center: [126.978, 37.5665], zoom: 11,
+      style
+    });
+    const observer = new ResizeObserver(() => map.resize());
+    observer.observe(container);
+    const dispose = () => { observer.disconnect(); map.remove(); };
+    signal.addEventListener('abort', dispose, { once: true });
+    await new Promise((resolve, reject) => {
+      const finish = error => {
+        clearTimeout(timer);
+        map.off('load', ready);
+        map.off('error', failed);
+        signal.removeEventListener('abort', cancelled);
+        if (error) reject(error); else resolve();
+      };
+      const ready = () => finish();
+      const failed = event => finish(event.error ?? new Error('Map resources unavailable'));
+      const cancelled = () => finish(new Error('Map closed'));
+      const timer = setTimeout(() => finish(new Error('Map timed out')), 15000);
+      signal.addEventListener('abort', cancelled, { once: true });
+      map.on('error', failed);
+      map.once('load', ready);
+    }).catch(error => {
+      signal.removeEventListener('abort', dispose);
+      if (!signal.aborted) dispose();
+      throw error;
+    });
+    return map;
+  }
+  let map;
+  try {
+    map = await open(style);
+  } catch (error) {
+    signal.throwIfAborted();
+    console.warn('Hantang atlas: using Positron fallback', error);
+    map = await open(fallback);
+  }
+  async function addTextures() {
+    if (signal.aborted || map.getStyle()?.name !== 'HANTANG MAP — Retro Bathhouse Atlas') return;
+    for (const layerId of ['water', 'park']) {
+      const pattern = layerId + '-pattern';
+      try {
+        const image = await map.loadImage('/maps/textures/' + pattern + '.png');
+        if (signal.aborted || !map.getLayer(layerId)) return;
+        if (!map.hasImage(pattern)) map.addImage(pattern, image.data, { pixelRatio: 2 });
+        if (map.getLayer(pattern)) continue;
+        const layers = map.getStyle().layers;
+        const i = layers.findIndex(l => l.id === layerId);
+        const { type, source, filter, 'source-layer': sourceLayer } = layers[i];
+        map.addLayer({ id: pattern, type, source, 'source-layer': sourceLayer, filter,
+          minzoom: layerId === 'water' ? 8 : 12,
+          paint: { 'fill-pattern': pattern, 'fill-opacity': layerId === 'water' ? 0.55 : 0.45 }
+        }, layers[i + 1]?.id);
+      } catch (error) { if (!signal.aborted) console.warn('Atlas texture unavailable:', pattern, error); }
+    }
+  }
+  map.on('style.load', addTextures);
+  void addTextures();
+  map.on('click', e => deselect(e.lngLat));
   const valid = points => points.filter(p => Number.isFinite(p.lng) && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90);
   return {
     center(lng, lat, zoom) { map.easeTo({ center: [lng, lat], zoom: zoom ?? map.getZoom() }); },
@@ -60,7 +99,7 @@ export async function createAtlasMap(container, signal, deselect) {
     fit(points) {
       const bounds = new sdk.LngLatBounds();
       valid(points).forEach(p => bounds.extend([p.lng, p.lat]));
-      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 32, maxZoom: 15, duration: 0 });
+      if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 32, maxZoom: valid(points).length === 1 ? 13 : 15, duration: 0 });
     },
     markers(points, render) {
       let markers = [];
@@ -87,8 +126,9 @@ export async function createAtlasMap(container, signal, deselect) {
             element.onclick = e => { e.stopPropagation(); map.easeTo({ center: [p.lng,p.lat], zoom: map.getZoom() + 2 }); };
           }
           const wrapper = document.createElement('div');
+          wrapper.style.zIndex = element.dataset.selected === 'true' ? '2' : '1';
           wrapper.appendChild(element);
-          markers.push(new sdk.Marker({ element: wrapper }).setLngLat([p.lng,p.lat]).addTo(map));
+          markers.push(new sdk.Marker({ element: wrapper, anchor: group.length === 1 ? 'bottom' : 'center' }).setLngLat([p.lng,p.lat]).addTo(map));
         }
       };
       draw();

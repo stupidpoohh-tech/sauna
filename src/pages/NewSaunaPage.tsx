@@ -8,7 +8,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, MapPin, Search } from 'lucide-react';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
-import { searchPlaces, type PlaceSearchResult } from '@/lib/kakao/kakao';
+import { AtlasMap, MapUnavailableNotice, type MapStatus } from '@/components/map/AtlasMap';
+import { findAddressPoint, searchPlaces, type PlaceSearchResult } from '@/lib/kakao/kakao';
 import { regionFromAddress } from '@/lib/domain/normalize';
 import { CATEGORIES, CATEGORY_LABEL, type Category, type SaunaCandidate } from '@/lib/types';
 import { Button, Chip, EmptyState, Field, IconButton, Input, LoadingBlock, Notice, PageHeader } from '@/components/ui';
@@ -50,6 +51,17 @@ export function NewSaunaPage() {
   const [picked, setPicked] = useState<PlaceSearchResult | null>(null);
   const [manual, setManual] = useState(!config.kakaoConfigured);
   const [form, setForm] = useState({ name: '', address: '', category: 'sauna' as Category, phone: '', admission_fee: '', opening_hours: '', website: '', lat: '', lng: '' });
+  const [mapStatus, setMapStatus] = useState<MapStatus>('loading');
+  const [lookup, setLookup] = useState(false);
+  async function locateAddress() {
+    const address = form.address.trim();
+    setLookup(true);
+    try {
+      const point = await findAddressPoint(address);
+      setForm(current => current.address.trim() === address ? { ...current, lat: String(point.lat), lng: String(point.lng) } : current);
+    } catch (error) { toast.error(error); }
+    finally { setLookup(false); }
+  }
   const [confirmedNew, setConfirmedNew] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -267,7 +279,17 @@ export function NewSaunaPage() {
             <Field label="주소" htmlFor="ns-addr" optional={!picked}>
               <Input id="ns-addr" value={form.address} maxLength={200} disabled={Boolean(picked)} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </Field>
-            {manual && (
+            <div className="space-y-2">
+                {manual && config.kakaoConfigured && <Button type="button" disabled={lookup || !form.address.trim()} onClick={locateAddress}>주소로 위치 찾기</Button>}
+                {manual && <p className="text-xs text-mute">지도를 눌러 입구 위치를 지정할 수 있습니다.</p>}
+                {mapStatus !== 'error' && <div className="h-56 overflow-hidden rounded-md border border-line">
+                  <AtlasMap variant="public" points={coordsValid && lat != null && lng != null ? [{ id:'registration', title:form.name || '등록 위치', lat, lng }] : []}
+                    selectedId={null} onSelect={() => {}} onStatus={setMapStatus}
+                    onPick={manual ? point => setForm(current => ({ ...current, lat:point.lat.toFixed(6), lng:point.lng.toFixed(6) })) : undefined} />
+                </div>}
+                <MapUnavailableNotice status={mapStatus}/>
+              </div>
+              {manual && (
               <details className="rounded-md border border-line bg-surface p-3">
                 <summary className="cursor-pointer text-[13px]">좌표 직접 입력 (선택)</summary>
                 <p className="mt-2 text-[12px] text-mute">좌표가 없으면 지도에 표시되지 않고 &lsquo;위치 미확인&rsquo;으로 등록됩니다. 임의의 좌표를 넣지 마세요.</p>

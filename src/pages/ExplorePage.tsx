@@ -71,8 +71,8 @@ export function ExplorePage() {
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="사우나 이름 또는 지역"
-              className="h-10 w-full rounded-md border border-line-strong bg-surface pr-9 pl-9 text-[15px] placeholder:text-mute/70 focus:border-pine focus:outline-none"
+              placeholder="어느 목욕탕으로 떠나시겠습니까?"
+              className="h-11 w-full rounded-lg border border-pine bg-surface pr-9 pl-9 text-[15px] placeholder:text-mute/70 focus:border-pine focus:outline-none"
               aria-label="사우나 또는 지역 검색"
               type="search"
             />
@@ -99,7 +99,7 @@ export function ExplorePage() {
             </ButtonLink>
           </span>
         </div>
-        <div className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="시설 유형">
+        <div className="atlas-filters no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="시설 유형">
           <Chip active={!category} onClick={() => setCategory(null)}>
             전체
           </Chip>
@@ -197,12 +197,12 @@ function SelectedSaunaCard({ sauna, onClose }: { sauna: SaunaDirectoryRow; onClo
   const top = pubs.data?.[0];
   const facilities = top ? facilitySummary(top.public_canvas_data.objects).slice(0, 5) : [];
   return (
-    <div className="absolute inset-x-3 bottom-3 z-20 rounded-lg border border-line bg-surface p-4 shadow-float lg:right-auto lg:w-[380px]" data-testid="selected-sauna">
+    <div className="atlas-ticket absolute inset-x-3 bottom-3 z-20 rounded-lg border border-line bg-surface p-4 shadow-float lg:right-auto lg:w-[380px]" data-testid="selected-sauna">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="eyebrow">{categoryLabel(sauna.category)}</p>
           <p className="truncate text-[17px] font-semibold">{sauna.name}</p>
-          <p className="truncate text-[13px] text-mute">{saunaRegion(sauna)}</p>
+          <p className="truncate text-[13px] text-mute">{sauna.address ?? saunaRegion(sauna)}</p>
         </div>
         <IconButton label="닫기" onClick={onClose} className="-mt-1 -mr-2">
           <X className="size-4" />
@@ -224,3 +224,4 @@ function SelectedSaunaCard({ sauna, onClose }: { sauna: SaunaDirectoryRow; onClo
     </div>
   );
 }
+

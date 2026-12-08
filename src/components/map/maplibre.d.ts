@@ -5,4 +5,4 @@ export interface AtlasController {
   center(lng: number, lat: number, zoom?: number): void;
   zoom(delta: number): void;
 }
-export function createAtlasMap(container: HTMLElement, signal: AbortSignal, deselect: () => void): Promise<AtlasController>;
+export function createAtlasMap(container: HTMLElement, signal: AbortSignal, deselect: (point: { lng: number; lat: number }) => void): Promise<AtlasController>;

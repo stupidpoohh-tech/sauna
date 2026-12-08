@@ -32,7 +32,14 @@ function markerEl(p: MapPoint, variant: 'public' | 'personal', selected: boolean
   symbol.className = 'atlas-bath-symbol';
   symbol.setAttribute('aria-hidden', 'true');
   symbol.textContent = '♨︎';
-  if (personal) symbol.style.setProperty('--marker-size', markerSize(visits) + 'px');
+  const pin = document.createElement('img');
+  const state = selected ? 'selected' : p.planned ? 'planned' : personal && visits ? 'visited' : 'sauna';
+  pin.src = '/maps/markers/' + state + '-marker.png';
+  pin.alt = '';
+  pin.className = 'atlas-pin-art';
+  pin.onerror = () => pin.remove();
+  symbol.appendChild(pin);
+  if (personal) symbol.style.setProperty('--marker-size', Math.min(40, markerSize(visits)) + 'px');
   el.appendChild(symbol);
   if (personal && visits > 0) {
     const badge = document.createElement('span');
@@ -60,6 +67,7 @@ export function AtlasMap({
   onSelect,
   onStatus,
   fitKey,
+  onPick,
   className,
 }: {
   points: MapPoint[];
@@ -68,6 +76,7 @@ export function AtlasMap({
   onSelect: (id: string | null) => void;
   onStatus?: (s: MapStatus) => void;
   fitKey?: string;
+  onPick?: (point: { lng: number; lat: number }) => void;
   className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -75,10 +84,12 @@ export function AtlasMap({
   const [status, setStatus] = useState<MapStatus>('loading');
   const selection = useRef(onSelect);
   selection.current = onSelect;
+  const pick = useRef(onPick);
+  pick.current = onPick;
 
   useEffect(() => {
     const controller = new AbortController();
-    createAtlasMap(box.current!, controller.signal, () => selection.current(null))
+    createAtlasMap(box.current!, controller.signal, point => { selection.current(null); pick.current?.(point); })
       .then(instance => {
         if (!controller.signal.aborted) {
           map.current = instance;
@@ -111,7 +122,7 @@ export function AtlasMap({
       () => toast.error(new Error('현재 위치를 확인하지 못했습니다. 위치 권한을 확인해 주세요.')), { timeout: 8000 });
   };
   return (
-    <div className={`relative h-full w-full bg-[#ffffff] ${className ?? ''}`}>
+    <div className={`relative h-full w-full bg-[#F8F3E5] ${className ?? ''}`}>
       <div ref={box} className="absolute inset-0" style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />
       {status === 'loading' && (
         <div className="absolute inset-0 grid place-items-center">
@@ -119,7 +130,7 @@ export function AtlasMap({
         </div>
       )}
       {status === 'ready' && (
-        <div className="absolute right-3 bottom-10 z-10 flex flex-col overflow-hidden rounded-md atlas-controls border bg-white shadow-float">
+        <div className="absolute right-3 top-3 z-10 flex flex-col overflow-hidden rounded-md atlas-controls border bg-white shadow-float">
           <IconButton label="확대" onClick={() => map.current?.zoom(1)}>
             <Plus className="size-4" />
           </IconButton>

@@ -104,3 +104,15 @@ export function kakaoMapLink(name: string, lat: number | null, lng: number | nul
   if (lat == null || lng == null) return `https://map.kakao.com/?q=${encodeURIComponent(name)}`;
   return `https://map.kakao.com/link/map/${encodeURIComponent(name)},${lat},${lng}`;
 }
+
+export async function findAddressPoint(address: string): Promise<{ lat: number; lng: number }> {
+  const sdk = await loadKakao();
+  return new Promise((resolve, reject) => {
+    new sdk.maps.services.Geocoder().addressSearch(address, (rows: { x: string; y: string }[], status: string) => {
+      const lat = Number(rows?.[0]?.y);
+      const lng = Number(rows?.[0]?.x);
+      if (status === sdk.maps.services.Status.OK && Number.isFinite(lat) && Number.isFinite(lng)) resolve({ lat, lng });
+      else reject(new Error('주소를 찾지 못했습니다. 지도에서 위치를 선택해 주세요.'));
+    });
+  });
+}

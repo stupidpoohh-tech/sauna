@@ -254,7 +254,7 @@ function MapLegend() {
 
 function PlaceCard({ s, onClose }: { s: PlaceSummary; onClose: () => void }) {
   return (
-    <div className="absolute inset-x-3 bottom-3 z-20 rounded-lg border border-line bg-surface p-3 shadow-float lg:right-auto lg:w-[400px]" data-testid="my-place-card">
+    <div className="atlas-ticket absolute inset-x-3 bottom-3 z-20 rounded-lg border border-line bg-surface p-3 shadow-float lg:right-auto lg:w-[400px]" data-testid="my-place-card">
       <div className="flex gap-3">
         <Link to={`/my/saunas/${s.place.id}`} className="w-24 shrink-0">
           <PlanThumb plan={s.plans[0]?.canvas_data} category={s.category} className="aspect-square overflow-hidden rounded-md border border-line" />
