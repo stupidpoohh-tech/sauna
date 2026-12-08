@@ -360,7 +360,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
   return (
     <div
       ref={wrap}
-      className={`relative h-full w-full touch-none overflow-hidden bg-[#ecebe5] select-none ${armed ? 'cursor-crosshair' : ''} ${className ?? ''}`}
+      className={`relative h-full w-full touch-none overflow-hidden bg-white select-none ${armed ? 'cursor-crosshair' : ''} ${className ?? ''}`}
       data-testid="editor-canvas"
     >
       {size.w > 0 && (
