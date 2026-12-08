@@ -720,32 +720,7 @@
 .archive-shortcuts a:active{
   transform:translateY(1px)
 }}
-/* Preserve the landscape's full height on wide screens; extend its quiet tile field. */
-@media(min-width:768px){
-.archive-poster{
-  background-color:#b2e4f3;
-  background-image:url('/brand/home-landscape.jpg'),linear-gradient(90deg,#ffffff30 1px,transparent 1px),linear-gradient(#ffffff30 1px,transparent 1px);
-  background-size:auto 100%,32px 32px,32px 32px;
-  background-position:right center,left top,left top;
-  background-repeat:no-repeat,repeat,repeat
-}
-.archive-header .brand-logo{
-  height:50px
-}
-.archive-poster-copy{
-  width:43%
-}}
-@media(max-width:767px){
-.archive-header .brand-logo{
-  height:40px
-}
-.archive-poster{
-  height:clamp(145px,38vw,168px);
-  background-position:center
-}
-.archive-poster-copy p:last-child{
-  max-width:112px;
-  font-size:10px;
-  line-height:1.45
-}}
-
+/* Single image field: keep the poster continuous at every breakpoint. */
+@media(min-width:768px){.archive-poster{height:320px;background-image:url('/brand/home-landscape.jpg');background-size:cover;background-position:center 53%;background-repeat:no-repeat}.archive-header .brand-logo{height:50px}.archive-poster-copy{width:43%}}
+@media(max-width:767px){.archive-header .brand-logo{height:40px}.archive-poster{height:clamp(145px,38vw,168px);background-position:center}.archive-poster-copy p:last-child{max-width:112px;font-size:10px;line-height:1.45}}
+.archive-dashboard .archive-section-title a{min-height:24px}.archive-dashboard .archive-stats{padding-top:8px;padding-bottom:4px}.archive-dashboard .archive-personal-links{padding-top:4px;margin-top:6px}.archive-dashboard .archive-personal-links a{min-height:32px}
