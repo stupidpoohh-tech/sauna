@@ -66,7 +66,7 @@ export function MyMapPage() {
       {atlas.summaries.length === 0 && <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm"><span>아직 기록이 없습니다</span><ButtonLink to="/visits/new" size="sm"><Plus className="size-4" /> 첫 방문 기록하기</ButtonLink><ButtonLink to="/my/import" size="sm">기존 기록 가져오기</ButtonLink><ButtonLink to="/explore" size="sm">사우나 탐색</ButtonLink></div>}
       <div className="border-b border-line bg-surface px-4 pt-3 pb-3 lg:px-8 lg:pt-6">
         <div className="flex items-end justify-between gap-3">
-          <div className="grid flex-1 grid-cols-4 gap-3" data-testid="my-summary">
+          <div className="grid min-w-0 flex-1 grid-cols-4 gap-2" data-testid="my-summary">
             <Stat label="방문 장소" value={visited.length} />
             <Stat label="누적 방문" value={totalVisits} />
             <Stat label={`${year}년 방문`} value={visited.reduce((a, s) => a + s.visitsThisYear, 0)} />

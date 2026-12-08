@@ -62,16 +62,20 @@ function SaunaDetail({ s }: { s: SaunaDirectoryRow }) {
         </IconButton>
       </div>
       <header className="px-5 pt-1 lg:px-8">
-        <p className="eyebrow">{categoryLabel(s.category)}</p>
-        <SaunaIllustration id={s.id} name={s.name} category={s.category} size={128} detail/>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-[24px] font-semibold tracking-tight">{s.name}</h1>
-          <OperatingTag status={s.operating_status} />
-        </div>
-        <p className="mt-1 text-[14px] text-mute">{s.address ?? saunaRegion(s)}</p>
-        <div className="mt-2 flex items-center gap-4 text-[13px]">
-          <RatingDisplay value={s.avg_rating} count={s.review_count} />
-          <span className="num text-mute">공개 탕 도면 {s.public_plan_count}</span>
+        <div className="sauna-detail-head">
+          <div className="min-w-0">
+            <p className="eyebrow">{categoryLabel(s.category)}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <h1 className="text-[24px] font-semibold tracking-tight">{s.name}</h1>
+              <OperatingTag status={s.operating_status} />
+            </div>
+            <p className="mt-1 text-[14px] text-mute">{s.address ?? saunaRegion(s)}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+              <RatingDisplay value={s.avg_rating} count={s.review_count} />
+              <span className="num text-mute">공개 탕 도면 {s.public_plan_count}</span>
+            </div>
+          </div>
+          <SaunaIllustration id={s.id} name={s.name} category={s.category} size={128} detail/>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button variant="primary" onClick={() => needLogin(`/visits/new?sauna=${s.id}`)}>
@@ -87,7 +91,7 @@ function SaunaDetail({ s }: { s: SaunaDirectoryRow }) {
         </div>
       </header>
 
-      <div className="mt-6 grid gap-8 px-5 lg:grid-cols-[1fr_340px] lg:px-8">
+      <div className="mt-6 grid gap-8 px-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:px-8">
         <section>
           <SectionTitle
             action={

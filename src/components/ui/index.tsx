@@ -325,13 +325,13 @@ export function ConfirmDialog({ open, title, body, confirmLabel = '확인', dang
 // ── Page header ───────────────────────────────────────────────────────────
 export function PageHeader({ title, eyebrow, actions, back, className }: { title: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; back?: ReactNode; className?: string }) {
   return (
-    <header className={cn('flex items-end justify-between gap-3 px-5 pt-5 pb-4 lg:px-8 lg:pt-8', className)}>
+    <header className={cn('flex flex-wrap items-end justify-between gap-x-3 gap-y-2 px-5 pt-5 pb-4 lg:px-8 lg:pt-8', className)}>
       <div className="min-w-0">
         {back}
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
-        <h1 className="truncate text-[22px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
+        <h1 className="break-words text-[22px] font-semibold tracking-tight lg:text-[26px]">{title}</h1>
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-1">{actions}</div>}
     </header>
   );
 }
@@ -341,7 +341,7 @@ export function Stat({ label, value, sub, hint, className, testId }: { label: st
   return (
     <div className={cn('min-w-0', className)} data-testid={testId}>
       <div className="num text-[20px] leading-tight font-semibold tracking-tight" data-value>{value}</div>
-      <div className="mt-0.5 truncate text-[12px] text-mute">{label}</div>
+      <div className="mt-0.5 text-[12px] leading-snug text-mute">{label}</div>
       {sub && <div className="text-[11px] text-mute">{sub}</div>}
     </div>
   );
@@ -349,7 +349,7 @@ export function Stat({ label, value, sub, hint, className, testId }: { label: st
 
 export function SectionTitle({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn('mb-3 flex items-center justify-between gap-3', className)}>
+    <div className={cn('mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2', className)}>
       <h2 className="text-[15px] font-semibold">{children}</h2>
       {action}
     </div>

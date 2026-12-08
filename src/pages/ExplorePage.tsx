@@ -60,14 +60,14 @@ export function ExplorePage() {
   return (
     <div className="flex h-full flex-col">
       <div className="z-10 border-b border-line bg-surface/95 px-4 pt-3 pb-2 backdrop-blur lg:px-8 lg:pt-6">
-        <div className="mb-3 flex items-center justify-between lg:hidden">
-          <div className="flex items-center gap-2"><Logo /><BathSprite name="mascot" size={48} /></div>
+        <div className="explore-heading mb-3 flex items-center justify-between gap-2 lg:hidden">
+          <div className="flex min-w-0 items-center gap-1"><Logo /><BathSprite name="mascot" size={48} /></div>
           <ButtonLink to="/saunas/new" size="sm" variant="ghost">
             <Plus className="size-4" /> 사우나 등록
           </ButtonLink>
         </div>
         <div className="flex items-center gap-2">
-          <label className="relative flex-1">
+          <label className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-mute" />
             <input
               value={text}

@@ -67,18 +67,22 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
       </div>
 
       <header className="px-5 lg:px-8">
-        <p className="eyebrow num">
-          {s.collectionNumber ? `No. ${String(s.collectionNumber).padStart(3, '0')}` : '컬렉션 번호 없음'} · {categoryLabel(s.category)}
-        </p>
-        <SaunaIllustration id={s.place.sauna_id} name={s.name} category={s.category} size={128} detail/>
-          <div className="mt-1 flex flex-wrap items-center gap-2">
-          <h1 className="text-[24px] font-semibold tracking-tight">{s.name}</h1>
-          {s.sauna && <OperatingTag status={s.sauna.operating_status} />}
+        <div className="sauna-detail-head">
+          <div className="min-w-0">
+            <p className="eyebrow num">
+              {s.collectionNumber ? `No. ${String(s.collectionNumber).padStart(3, '0')}` : '컬렉션 번호 없음'} · {categoryLabel(s.category)}
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <h1 className="text-[24px] font-semibold tracking-tight">{s.name}</h1>
+              {s.sauna && <OperatingTag status={s.sauna.operating_status} />}
+            </div>
+            <p className="mt-1 flex items-center gap-1 text-[14px] text-mute">
+              <MapPin className="size-3.5" />
+              {s.address ?? (s.sauna ? (s.region ?? '주소 미등록') : '위치 미확인')}
+            </p>
+          </div>
+          <SaunaIllustration id={s.place.sauna_id} name={s.name} category={s.category} size={128} detail/>
         </div>
-        <p className="mt-1 flex items-center gap-1 text-[14px] text-mute">
-          <MapPin className="size-3.5" />
-          {s.address ?? (s.sauna ? (s.region ?? '주소 미등록') : '위치 미확인')}
-        </p>
         {!s.sauna && (
           <Notice tone="warn" className="mt-3">
             아직 실제 위치가 확인되지 않은 개인 장소입니다. 지도에 표시되지 않으며, 평면도를 공개하려면 위치 확인이 필요합니다.{' '}

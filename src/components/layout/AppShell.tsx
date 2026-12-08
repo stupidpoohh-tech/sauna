@@ -105,7 +105,7 @@ export function AppShell() {
       </div>
 
       {/* mobile bottom nav */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/97 backdrop-blur lg:hidden" aria-label="주 메뉴">
+      <nav className="safe-bottom relative z-40 shrink-0 border-t border-line bg-surface/97 backdrop-blur lg:hidden" aria-label="주 메뉴">
         <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
           {MAIN_NAV.map((n) => (
             <li key={n.to} className="flex">

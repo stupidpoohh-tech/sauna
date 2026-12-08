@@ -181,8 +181,8 @@ export function NewSaunaPage() {
               if (!config.kakaoConfigured) setForm((f) => ({ ...f, name: f.name || query.trim() }));
             }}
           >
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="예: 스파레이 마포" aria-label="장소 검색" />
-            <Button type="submit" variant="primary">
+            <Input className="min-w-0 flex-1" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="예: 스파레이 마포" aria-label="장소 검색" />
+            <Button type="submit" variant="primary" className="shrink-0 whitespace-nowrap">
               <Search className="size-4" /> 검색
             </Button>
           </form>

@@ -172,3 +172,69 @@
 .atlas-ticket { background:#fffdf6; border:2px solid #073C80; border-top:4px solid #0756AB; border-radius:8px; box-shadow:0 3px 0 #073c8028; }
 .atlas-ticket .eyebrow::before { content:'♨ '; color:#ED4037; }
 .atlas-filters [aria-checked=true] { background:#0756AB; color:white; }
+
+/* Keep the map and its actions in the available area above mobile navigation. */
+.atlas-ticket {
+  max-height: calc(100% - 1.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.town-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  column-gap: clamp(8px, 3vw, 32px);
+}
+.town-hero h1 span { white-space: nowrap; }
+.town-scene { width: 100%; min-width: 0; }
+.town-scene .pixel-art:first-child {
+  width: min(100%, 230px) !important;
+  height: auto !important;
+  aspect-ratio: 1;
+}
+.town-links { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.town-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.town-block { min-width: 0; }
+.town-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.town-block p a { display: inline; }
+.town-search button { flex-shrink: 0; }
+.collection-ticket { min-width: 0; }
+@media (min-width: 1200px) {
+  .collection-filters { grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr); }
+}
+@media (max-width: 700px) {
+  .town-hero { padding: clamp(12px, 4vw, 24px); }
+  .town-hero h1 { font-size: clamp(28px, 8vw, 48px); line-height: 1.08; }
+  .town-scene .pixel-art:first-child { max-width: 180px; max-height: none; }
+  .town-scene .pixel-art:last-child { left: -4%; width: 40% !important; height: auto !important; aspect-ratio: 1; }
+  .town-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .town-links a { flex-direction: column; gap: 2px; padding: 6px 2px; }
+  .town-columns { grid-template-columns: minmax(0, 1fr); }
+  .town-account-links { column-gap: 12px; row-gap: 0; }
+  .member-pass { padding-left: 12px; }
+}
+@media (max-width: 360px) {
+  .explore-heading .brand-logo { width: 118px; }
+  .explore-heading .pixel-art { max-width: 36px; max-height: 36px; }
+}
+
+.sauna-detail-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(6rem, 22vw, 11rem);
+  align-items: center;
+  gap: clamp(12px, 3vw, 32px);
+}
+.sauna-detail-head h1 { overflow-wrap: anywhere; }
+.sauna-detail-head > span { min-width: 0; text-align: center; }
+.sauna-detail-head > span > :first-child { max-width: 100%; }
+.sauna-detail-head small { text-wrap: balance; word-break: keep-all; }
+@media (max-width: 479px) {
+  .sauna-detail-head > span > :first-child { max-width: 84px; max-height: 84px; }
+  .sauna-detail-head small { font-size: 11px; }
+}
+
+.member-pass header { min-width: 0; }
+.member-pass h1 { word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .member-pass header { padding-inline: 10px; }
+  .member-pass > .pixel-art { max-width: 64px; max-height: 64px; }
+}

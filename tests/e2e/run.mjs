@@ -422,8 +422,8 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
 });
 
 // ── 5. 화면 크기별 스크린샷 ────────────────────────────────────────────────
-await scenario('반응형 스크린샷 (360 / 390 / 430 / 1440)', async () => {
-  for (const w of [360, 390, 430, 768, 1280, 1440]) {
+await scenario('주요 화면 반응형 레이아웃', async () => {
+  for (const w of [320, 360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
     for (const [name, path] of [
       ['home', '/'],
@@ -433,6 +433,11 @@ await scenario('반응형 스크린샷 (360 / 390 / 430 / 1440)', async () => {
       ['statistics', '/my/statistics'],
       ['calendar', '/my/calendar?m=2026-11'],
       ['place', null],
+      ...([320, 768, 1024].includes(w) ? [
+        ['visit', '/visits/new'], ['register', '/saunas/new'], ['member', '/my'],
+        ['settings', '/my/settings'], ['plans', '/my/plans'], ['import', '/my/import'],
+        ['editor-new', '/editor/new'], ['wishlist', '/my/wishlist'],
+      ] : []),
     ]) {
       let url = path;
       if (!url) {
@@ -441,8 +446,16 @@ await scenario('반응형 스크린샷 (360 / 390 / 430 / 1440)', async () => {
       }
       await go(url);
       await page.waitForTimeout(250);
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      checkTrue(`${name} ${w}px 가로 넘침 없음`, overflow <= 1, overflow);
+      const layout = await page.evaluate(() => {
+        const main = document.querySelector('#main');
+        const nav = main.parentElement.nextElementSibling;
+        return {
+          pageOverflow: document.documentElement.scrollWidth - innerWidth,
+          mainOverflow: main.scrollWidth - main.clientWidth,
+          navOverlap: nav.getClientRects().length ? main.getBoundingClientRect().bottom - nav.getBoundingClientRect().top : 0,
+        };
+      });
+      checkTrue(`${name} ${w}px 본문 너비와 하단 메뉴`, Object.values(layout).every(n => n <= 1), layout);
       await shot(`${name}-${w}`);
     }
   }

@@ -109,26 +109,26 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
 
   return (
     <>
-      <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
-        <label className="relative lg:w-64">
+      <div className="collection-filters mb-4 grid gap-2">
+        <label className="relative min-w-0">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-mute" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="컬렉션 검색" aria-label="컬렉션 검색" className="h-10 w-full rounded-md border border-line-strong bg-surface pr-3 pl-9 text-[15px] focus:border-pine focus:outline-none" />
         </label>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-10 w-auto shrink-0" aria-label="정렬">
+        <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+          <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-10 w-full min-w-0" aria-label="정렬">
             <option value="first">최초 방문순</option>
             <option value="count">방문 횟수순</option>
             <option value="recent">최근 방문순</option>
             <option value="rating">만족도순</option>
             <option value="name">이름순</option>
           </Select>
-          <Select value={region} onChange={(e) => setRegion(e.target.value)} className="h-10 w-auto shrink-0" aria-label="지역">
+          <Select value={region} onChange={(e) => setRegion(e.target.value)} className="h-10 w-full min-w-0" aria-label="지역">
             <option value="">전체 지역</option>
             {regions.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </Select>
-          <Select value={category} onChange={(e) => setCategory(e.target.value as Category | '')} className="h-10 w-auto shrink-0" aria-label="시설 유형">
+          <Select value={category} onChange={(e) => setCategory(e.target.value as Category | '')} className="h-10 w-full min-w-0" aria-label="시설 유형">
             <option value="">전체 유형</option>
             {CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -136,7 +136,7 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
               </option>
             ))}
           </Select>
-          <Select value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)} className="h-10 w-auto shrink-0" aria-label="평면도">
+          <Select value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)} className="h-10 w-full min-w-0" aria-label="평면도">
             <option value="any">평면도 전체</option>
             <option value="with">평면도 있음</option>
             <option value="without">평면도 없음</option>

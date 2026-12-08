@@ -126,7 +126,7 @@ export function VisitFormPage() {
   if (saved) return <AfterSave placeId={saved.placeId} kind={saved.kind} form={form} onAnother={() => (setSaved(null), setChoice(null), setForm({ date: today, time: '', rating: null, amount: '', companion: '', memo: '' }))} />;
 
   return (
-    <div className="mx-auto max-w-xl pb-28 lg:pb-10">
+    <div className="mx-auto max-w-xl pb-24 lg:pb-10">
       <div className="flex items-center gap-1 px-3 pt-3">
         <IconButton label="뒤로" onClick={() => navigate(-1)}>
           <ArrowLeft className="size-5" />
@@ -217,7 +217,7 @@ export function VisitFormPage() {
           )}
         </div>
 
-        <div className="safe-bottom fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface/97 px-5 py-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
+        <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface/97 px-5 py-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
           <div className="mx-auto flex max-w-xl gap-2">
             {editing && (
               <Button variant="danger" onClick={() => setConfirmDelete(true)}>
