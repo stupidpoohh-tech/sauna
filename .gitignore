@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+*.log
+test-results
+playwright-report
+tests/e2e/screenshots/*.png
+.DS_Store
+.wrangler
