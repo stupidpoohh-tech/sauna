@@ -113,7 +113,7 @@ export async function createAtlasMap(container, signal, deselect) {
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(p);
         }
-        for (const group of groups.values()) {
+        for (const [cell, group] of groups) {
           const p = group[0];
           let element;
           if (group.length === 1) element = render(p);
@@ -127,8 +127,12 @@ export async function createAtlasMap(container, signal, deselect) {
           }
           const wrapper = document.createElement('div');
           wrapper.style.zIndex = element.dataset.selected === 'true' ? '2' : '1';
+          wrapper.style.pointerEvents = 'none';
+          element.style.pointerEvents = 'auto';
           wrapper.appendChild(element);
-          markers.push(new sdk.Marker({ element: wrapper, anchor: group.length === 1 ? 'bottom' : 'center' }).setLngLat([p.lng,p.lat]).addTo(map));
+          // Cluster badges occupy the centre of their screen cell; single pins retain exact geographic anchors.
+          const position = group.length === 1 ? [p.lng, p.lat] : map.unproject(cell.split(':').map(n => Number(n) * 48 + 24));
+          markers.push(new sdk.Marker({ element: wrapper, anchor: group.length === 1 ? 'bottom' : 'center' }).setLngLat(position).addTo(map));
         }
       };
       draw();
