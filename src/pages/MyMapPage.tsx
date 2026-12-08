@@ -86,8 +86,8 @@ export function MyMapPage() {
           {selected ? (
             <PlaceCard s={selected} onClose={() => setSelectedId(null)} />
           ) : unlocated.length > 0 ? (
-            <Link to="/my/collection" className="absolute inset-x-3 bottom-3 rounded-md bg-surface/95 px-3 py-2 text-[12px] text-mute shadow-float lg:right-auto lg:max-w-sm">
-              위치 미확인 장소 {unlocated.length}곳은 지도에 표시되지 않습니다 · 컬렉션에서 보기
+            <Link to="/my/locations" className="absolute inset-x-3 bottom-3 rounded-md bg-surface/95 px-3 py-2 text-[12px] text-mute shadow-float lg:right-auto lg:max-w-sm">
+              위치 미확인 장소 {unlocated.length}곳은 지도에 표시되지 않습니다 · 위치 등록하기
             </Link>
           ) : null}
         </div>

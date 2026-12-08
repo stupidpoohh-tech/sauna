@@ -51,10 +51,19 @@ export interface Sauna {
   moved_to_sauna_id: string | null;
   visibility: 'public' | 'hidden';
   last_verified_at: string | null;
+  /** 지번주소 (address는 도로명주소 우선) */
+  parcel_address: string | null;
+  /** 상세 주소(층·호) */
+  detail_address: string | null;
+  location_source: LocationSource | null;
+  /** 좌표 확정 시각(서버 기록) */
+  location_verified_at: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type LocationSource = 'address_api' | 'map_pick' | 'legacy';
 
 export interface SaunaDirectoryRow extends Sauna {
   public_plan_count: number;
@@ -235,6 +244,9 @@ export interface SaunaInput {
   opening_hours?: string | null;
   admission_fee?: string | null;
   last_verified_at?: string | null;
+  parcel_address?: string | null;
+  detail_address?: string | null;
+  location_source?: LocationSource | null;
 }
 
 export interface SaunaCandidate {
@@ -247,7 +259,7 @@ export interface SaunaCandidate {
   external_place_id: string | null;
   operating_status: OperatingStatus;
   distance_m: number | null;
-  match_reason: 'external_id' | 'same_name' | 'nearby' | 'similar_name';
+  match_reason: 'external_id' | 'same_address' | 'same_name' | 'nearby' | 'similar_name';
 }
 
 export interface ImportPayloadPlace {

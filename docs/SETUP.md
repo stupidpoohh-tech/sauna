@@ -1,16 +1,26 @@
 # 외부 서비스 설정 가이드 (대시보드 기준)
 
-지도는 MapLibre GL JS와 OpenStreetMap 기본 타일을 사용합니다. 지도 표시에 API 키는 필요하지 않습니다. 자체 스타일을 사용하려면 빌드 환경 변수 `VITE_MAP_STYLE_URL`에 MapLibre 스타일 JSON 주소를 지정합니다.
+이 서비스는 Supabase, 행정안전부 도로명주소 개발자센터(주소 API), Cloudflare Pages 세 곳의 설정이 필요합니다.
+지도는 MapLibre GL JS(CDN)와 자체 스타일(`public/maps/hantang-style.json`, OpenFreeMap 벡터 타일)로 표시하며 별도 키가 필요 없습니다.
 모든 단계는 각 서비스의 웹 대시보드에서 진행할 수 있습니다. 메뉴 이름은 서비스 개편에 따라 조금 다를 수 있습니다.
 
-> 프런트엔드에 넣는 값은 아래 세 개뿐입니다. **Supabase service_role(secret) 키는 절대 넣지 않습니다.**
+> **브라우저 번들에 들어가는 값(`VITE_`)** — 공개되어도 되는 값만 넣습니다. **Supabase service_role(secret) 키는 절대 넣지 않습니다.**
 >
 > | 변수 | 값 |
 > |---|---|
 > | `VITE_SUPABASE_URL` | Supabase Project URL |
 > | `VITE_SUPABASE_ANON_KEY` | Supabase anon(또는 publishable) 키 |
-> | `VITE_KAKAO_JS_KEY` | Kakao JavaScript 키 |
+> | `VITE_MAP_STYLE_URL` | 비워 두면 OpenFreeMap. `none`이면 지도 끄기 |
 > | `VITE_ENABLE_LOCAL_MODE` | 운영 배포에서는 `false` 권장(로컬 체험 모드 비활성화) |
+>
+> **서버 함수 전용 값(Pages Functions, Secret)** — 번들에 들어가지 않습니다. `VITE_` 접두사를 붙이지 않습니다.
+>
+> | 변수 | 값 |
+> |---|---|
+> | `JUSO_SEARCH_KEY` | 도로명주소 **검색 API** 승인키 |
+> | `JUSO_COORD_KEY` | **좌표제공 API** 승인키 (검색 API 키와 별도) |
+> | `JUSO_SEARCH_URL`, `JUSO_COORD_URL` | (선택) 엔드포인트 변경 시에만 |
+> | `ADDRESS_REQUIRE_AUTH` | (선택) 기본은 Supabase 값이 있으면 로그인 사용자만 주소 API 허용. `false`면 확인 생략 |
 
 ---
 
@@ -54,22 +64,49 @@ Supabase CLI를 쓰는 경우 `supabase link` 후 `supabase db push`로도 같�
 해제는 `delete from public.app_admins where user_id = '<UUID>';` 입니다.
 
 ### 1-6. 최초 운영자 기록 가져오기
-운영자 계정으로 로그인 → **MY → 데이터 가져오기**에서 `data/initial-import/operator-visits.txt` 내용을 붙여넣고, 미리보기 수치(장소 20 · 방문 47 · 방문 장소 19 · 예정 1)를 확인한 뒤 가져옵니다. 이후 각 장소의 “위치 확인”으로 실제 지점을 연결합니다.
+운영자 계정으로 로그인 → **MY → 데이터 가져오기**에서 `data/initial-import/operator-visits.txt` 내용을 붙여넣고, 미리보기 수치(장소 20 · 방문 47 · 방문 장소 19 · 예정 1)를 확인한 뒤 가져옵니다. 이후 **MY → 미확인 장소 위치 등록**에서 장소마다 주소를 검색해 위치를 확정하고 한 번에 저장합니다(장소 화면의 “주소로 위치 확인하기”로 하나씩 해도 됩니다).
 
 ---
 
-## 2. Kakao Developers (선택 사항 · 장소 검색)
+## 2. 지도와 주소 API
 
-1. https://developers.kakao.com → **내 애플리케이션 → 애플리케이션 추가하기**.
-2. **앱 설정 → 앱 키**에서 **JavaScript 키**를 복사 → `VITE_KAKAO_JS_KEY`.
-   - REST API 키·Admin 키는 사용하지 않습니다. 장소 검색도 JavaScript SDK의 `services` 라이브러리로 처리합니다.
-3. **앱 설정 → 플랫폼 → Web → 사이트 도메인 등록**에 아래를 모두 넣습니다.
-   - `http://localhost:5173` (개발)
-   - `https://<프로젝트>.pages.dev` (Cloudflare 기본 도메인)
-   - 사용자 도메인이 있다면 그 주소
-   등록되지 않은 도메인에서는 SDK가 거부되어 앱이 목록 모드로 대체됩니다.
-4. 콘솔에 “카카오맵” 제품 사용 설정 항목이 보이면 **사용(ON)**으로 바꿉니다. 정책상 지도 API 사용을 별도로 활성화해야 하는 경우가 있습니다.
-5. 이용 조건: 지도 화면에서 Kakao 로고와 저작권 표기를 가리지 않아야 하고, 장소 검색 결과를 대량으로 저장해 별도 데이터베이스로 쓰지 않아야 합니다. 이 앱은 사용자가 직접 고른 장소 1건의 이름·주소·좌표·장소 ID만 저장합니다. 최신 약관은 Kakao Developers 문서에서 확인해 주세요.
+### 2-1. 지도 (MapLibre + 자체 스타일 / OpenFreeMap) — 설정 불필요
+- 기본은 자체 스타일 `/maps/hantang-style.json`이며, 불러오지 못하면 OpenFreeMap Positron으로 대체합니다. 키·가입이 필요 없습니다. 탐색·나의 지도와 위치 선택 지도가 같은 스타일을 씁니다.
+- 지도 오른쪽 아래의 OpenFreeMap·OpenMapTiles·OpenStreetMap 저작권 표기를 가리지 않아야 합니다(앱은 표기를 그대로 둡니다).
+- 다른 스타일을 쓰려면 `VITE_MAP_STYLE_URL`에 MapLibre 스타일 JSON 주소를 넣습니다. 유료 지도 API는 사용하지 않습니다.
+
+### 2-2. 행정안전부 도로명주소 API (주소 검색 · 좌표 제공)
+사용자는 이름과 주소만 입력하고, 위도·경도는 서버가 주소로부터 구합니다. 키가 없어도 **지도에서 직접 위치를 고르는 기능**은 동작합니다.
+
+> 아래 절차는 공공데이터포털 안내(15057017 “실시간 주소정보 조회(검색API)”, 15056663 “실시간 주소별 좌표정보 조회(검색API)”: 별도 사이트 신청 방식(LINK), 무료, 개발·운영 자동승인, 1시스템 1승인키)와
+> 일반적인 신청 흐름을 바탕으로 정리했습니다. 이 작업 환경에서는 business.juso.go.kr에 접속하지 못해 화면·메뉴 이름을 직접 확인하지 못했습니다. 실제 화면과 다르면 사이트 안내를 따라 주세요.
+
+1. https://business.juso.go.kr → **API 신청**(또는 개발자센터 → 오픈API → API 신청).
+2. **검색API(도로명주소)** 를 신청합니다.
+   - 신청 유형: 처음에는 **개발**(기간 제한 있음)로 받아 시험하고, 서비스 시작 전에 **운영**으로 다시 받습니다.
+   - 시스템 URL: 배포 주소(예: `https://sauna-atlas.pages.dev`, 사용자 도메인).
+   - 발급된 승인키 → `JUSO_SEARCH_KEY`
+3. 같은 방법으로 **좌표제공 API** 를 신청합니다. 키가 별도로 발급됩니다 → `JUSO_COORD_KEY`
+4. 키를 Cloudflare Pages에 **Secret**으로 등록합니다(3-4 참고). 코드나 `.env`에 넣지 않습니다.
+5. 호출 한도·이용 조건: 공공데이터포털에는 트래픽이 “기관 정책에 따라 상이”로 안내되어 있습니다. 무제한으로 가정하지 않도록
+   - 서버 함수가 같은 요청 결과를 캐시(검색 1일, 좌표 7일)하고, 클라이언트별로 분당 30회까지만 상위 API로 보냅니다(인스턴스 단위, 최선 노력).
+   - 브라우저는 검색 버튼을 누를 때만, 좌표는 주소 후보를 고른 뒤에만 요청하며, 같은 요청은 한 번만 보냅니다.
+   - 더 엄격한 제한이 필요하면 Cloudflare 대시보드 **Security → WAF → Rate limiting rules**에서 `/api/address/*` 경로에 규칙을 추가하세요.
+6. 저장 범위: 사용자가 고른 주소 1건의 도로명주소·지번주소·사용자가 확인한 좌표만 저장합니다. 검색 결과 목록 자체는 저장하지 않습니다. 최신 이용약관은 개발자센터에서 확인해 주세요.
+
+**확인되지 않은 부분(배포 후 꼭 확인)**
+- 엔드포인트(`/addrlink/addrLinkApi.do`, `/addrlink/addrCoordApi.do`)와 파라미터 이름(`confmKey`, `keyword`, `resultType=json`, `admCd` 등), 응답 키(`results.common`, `results.juso`, `entX`/`entY`)는 널리 쓰이는 형태로 구현했고 실제 호출로 검증하지 못했습니다. 다르면 `JUSO_SEARCH_URL`/`JUSO_COORD_URL` 또는 `server/address.ts`를 고칩니다.
+- 좌표계는 개발자센터 Q&A 답변 기준 UTM-K(GRS80, EPSG:5179)로 보고 `proj4`로 WGS84로 바꿉니다.
+- 이 작업 환경(해외 IP)에서는 juso.go.kr TLS 연결이 끊겼습니다. 해외 접속을 막는 정책이라면 Cloudflare Functions(해외 엣지에서 실행될 수 있음)의 호출도 막힐 가능성이 있습니다. 배포 후 `/api/address/search?q=세종대로 110`이 `upstream_error`를 반환하면 이 경우를 의심해 주세요. 그때도 지도 직접 선택은 동작합니다.
+
+### 2-3. 로컬에서 주소 API 시험
+```bash
+cp .dev.vars.example .dev.vars   # JUSO_SEARCH_KEY, JUSO_COORD_KEY 입력
+```
+```bash
+npm run dev
+```
+개발 서버가 `/api/address/*`를 서버 함수와 같은 코드로 처리합니다. Cloudflare 런타임으로 보려면 `npm run build` 후 `npx wrangler pages dev dist`(같은 `.dev.vars`를 읽음).
 
 ---
 
@@ -89,11 +126,12 @@ Supabase CLI를 쓰는 경우 `supabase link` 후 `supabase db push`로도 같�
    | `NODE_VERSION` | `22` (Vite 8은 Node 20.19 이상 필요) |
    | `VITE_SUPABASE_URL` | 1-4의 Project URL |
    | `VITE_SUPABASE_ANON_KEY` | 1-4의 anon/publishable 키 |
-   | `VITE_KAKAO_JS_KEY` | 2의 JavaScript 키 |
    | `VITE_ENABLE_LOCAL_MODE` | `false` |
-   `VITE_` 값은 빌드 시점에 번들에 들어가므로, 값을 바꾼 뒤에는 **다시 배포**해야 합니다.
-5. **Save and Deploy**. 배포 후 주소를 Supabase Site URL/Redirect URLs(1-3)와 Kakao 사이트 도메인(2-3)에 추가합니다.
-6. SPA 라우팅은 `public/_redirects`(`/* /index.html 200`), 캐시·보안 헤더는 `public/_headers`가 처리합니다. 별도 설정은 필요 없습니다.
+   | `JUSO_SEARCH_KEY` | 2-2의 검색 API 승인키 — **Encrypt(Secret)** 로 등록 |
+   | `JUSO_COORD_KEY` | 2-2의 좌표제공 API 승인키 — **Encrypt(Secret)** 로 등록 |
+   `VITE_` 값은 빌드 시점에 번들에 들어가므로, 값을 바꾼 뒤에는 **다시 배포**해야 합니다. `JUSO_*`는 서버 함수만 읽습니다(번들에 들어가지 않음). Production과 Preview에 각각 넣어야 하며, 개발용 키는 Preview에, 운영 키는 Production에 넣는 구성을 권장합니다.
+5. **Save and Deploy**. 배포 후 주소를 Supabase Site URL/Redirect URLs(1-3)에 추가하고, 주소 API 신청 시 적은 시스템 URL과 같은지 확인합니다.
+6. SPA 라우팅은 `public/_redirects`(`/* /index.html 200`), 캐시·보안 헤더는 `public/_headers`가 처리합니다. 저장소 루트의 `functions/`(주소 API 서버 함수)는 Pages가 자동으로 함께 배포합니다. 별도 설정은 필요 없습니다.
 
 `wrangler`로 직접 올릴 때는 `npm run build` 후 `npx wrangler pages deploy dist --project-name sauna-atlas` 입니다(로컬 `.env.local`의 값으로 빌드됨).
 
@@ -103,6 +141,8 @@ Supabase CLI를 쓰는 경우 `supabase link` 후 `supabase db push`로도 같�
 
 1. 화면 상단에 “로컬 체험 모드” 띠가 **보이지 않는지** 확인합니다. 보이면 Supabase 변수가 빌드에 들어가지 않은 것입니다.
 2. 회원가입 → (메일 확인) → 로그인.
-3. 탐색 화면과 나의 지도에서 지도와 마커를 확인합니다. 목록으로 전환되면 브라우저의 WebGL 지원과 지도 타일·스타일의 네트워크 요청을 확인합니다.
-4. 방문 기록 1건 추가 → 나의 지도·통계 반영 확인.
-5. 두 번째 계정으로 로그인해 첫 계정의 방문 기록이 보이지 않는지 확인합니다.
+3. 탐색 화면에서 지도가 보이는지 확인합니다. “지도를 불러오지 못해 목록으로 표시합니다”가 보이면 OpenFreeMap 접속이나 브라우저 WebGL을 확인합니다.
+4. `https://<배포 도메인>/api/address/status`가 `{"search":true,"coord":true,...}`인지 확인합니다(키 값은 표시되지 않습니다). `false`면 Secret 이름·환경(Production/Preview)을 확인하고 다시 배포합니다.
+5. 로그인 후 **사우나 등록 → 목록에 없어요 · 새로 등록**에서 `세종대로 110`을 검색해 후보 선택 → 지도에 핀이 서울시청 부근에 표시되는지 확인합니다.
+6. 방문 기록 1건 추가 → 나의 지도·통계 반영 확인.
+7. 두 번째 계정으로 로그인해 첫 계정의 방문 기록이 보이지 않는지 확인합니다.

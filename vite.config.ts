@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
+import { addressApiPlugin } from './server/vitePlugin';
 
 const backendBuildReport: Plugin = {
   name: 'backend-build-report',
@@ -18,7 +19,7 @@ const backendBuildReport: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), backendBuildReport],
+  plugins: [react(), tailwindcss(), backendBuildReport, addressApiPlugin()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
@@ -36,7 +37,7 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
     environment: 'node',
   },
 } as never);

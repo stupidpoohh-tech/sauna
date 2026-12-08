@@ -6,7 +6,7 @@
  * idempotent import, wishlist completion, duplicate checks) but data lives only in this
  * browser's localStorage and is never shared with other users. The UI labels this mode clearly.
  */
-import { normalizeName, regionFromAddress } from '../domain/normalize';
+import { insideKorea, normalizeAddress, normalizeName, regionFromAddress } from '../domain/normalize';
 import { todayLocal } from '../domain/dates';
 import { normalizePlan, sanitizeForPublic } from '../floorplan/migrate';
 import { emptyPlan } from '../floorplan/types';
@@ -24,7 +24,7 @@ import type {
   Visit,
   Wishlist,
 } from '../types';
-import { ApiError, type AtlasApi, type MyData, type SessionUser } from './types';
+import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 const KEY = 'sauna-atlas:local:v1';
 const FAIL_KEY = 'sauna-atlas:local:fail-writes'; // test hook: simulate failing writes
@@ -89,6 +89,12 @@ function distanceM(aLat: number, aLng: number, bLat: number, bLng: number): numb
   return 111320 * Math.sqrt((aLat - bLat) ** 2 + ((aLng - bLng) * Math.cos((aLat * Math.PI) / 180)) ** 2);
 }
 
+/** DB 제약(saunas_latlng_pair, saunas_location_in_korea)과 같은 검사. */
+function checkLocation(lat: number | null | undefined, lng: number | null | undefined) {
+  if ((lat == null) !== (lng == null)) throw new ApiError('입력값을 확인해 주세요.', 'validation');
+  if (lat != null && !insideKorea(lat, lng)) throw new ApiError('좌표가 대한민국 범위를 벗어났습니다. 지도에서 위치를 다시 확인해 주세요.', 'validation');
+}
+
 export class LocalApi implements AtlasApi {
   readonly mode = 'local' as const;
   private listeners = new Set<(u: SessionUser | null) => void>();
@@ -124,6 +130,9 @@ export class LocalApi implements AtlasApi {
   // ── auth (local mode = one implicit user) ─────────────────────────────────
   async getUser() {
     return LOCAL_USER;
+  }
+  async getAccessToken() {
+    return null;
   }
   onAuthChange(cb: (u: SessionUser | null) => void) {
     this.listeners.add(cb);
@@ -167,7 +176,7 @@ export class LocalApi implements AtlasApi {
       return db.saunas
         .filter((s) => s.visibility === 'public')
         .filter((s) => !q.category || s.category === q.category)
-        .filter((s) => !text || s.normalized_name.includes(norm) || (s.address ?? '').toLowerCase().includes(text) || (s.region ?? '').includes(text))
+        .filter((s) => !text || s.normalized_name.includes(norm) || (s.address ?? '').toLowerCase().includes(text) || (s.parcel_address ?? '').toLowerCase().includes(text) || (s.region ?? '').includes(text))
         .sort((a, b) => q.order==='recent'?b.created_at.localeCompare(a.created_at):a.name.localeCompare(b.name, 'ko'))
         .slice(0, q.limit ?? 500)
         .map((s) => this.directoryRow(db, s));
@@ -181,14 +190,17 @@ export class LocalApi implements AtlasApi {
     });
   }
 
-  async findSaunaCandidates(name: string, lat?: number | null, lng?: number | null, externalId?: string | null): Promise<SaunaCandidate[]> {
+  async findSaunaCandidates(name: string, lat?: number | null, lng?: number | null, externalId?: string | null, address?: CandidateAddress): Promise<SaunaCandidate[]> {
     return this.query((db) => {
       const n = normalizeName(name);
+      const wanted = [address?.road, address?.parcel].map(normalizeAddress).filter(Boolean);
       const out: SaunaCandidate[] = [];
       for (const s of db.saunas.filter((x) => x.visibility === 'public')) {
         const dist = lat != null && lng != null && s.latitude != null && s.longitude != null ? distanceM(lat, lng, s.latitude, s.longitude) : null;
         let reason: SaunaCandidate['match_reason'] | null = null;
+        const have = [s.address, s.parcel_address].map(normalizeAddress).filter(Boolean);
         if (externalId && s.external_place_id === externalId) reason = 'external_id';
+        else if (wanted.some((w) => have.includes(w))) reason = 'same_address';
         else if (s.normalized_name === n) reason = 'same_name';
         else if (dist != null && dist < 150) reason = 'nearby';
         else if (n.length >= 2 && (s.normalized_name.includes(n) || n.includes(s.normalized_name))) reason = 'similar_name';
@@ -206,7 +218,8 @@ export class LocalApi implements AtlasApi {
             match_reason: reason,
           });
       }
-      return out.sort((a, b) => (a.match_reason === 'external_id' ? -1 : 0) - (b.match_reason === 'external_id' ? -1 : 0) || (a.distance_m ?? 1e9) - (b.distance_m ?? 1e9)).slice(0, 20);
+      const rank = (c: SaunaCandidate) => (c.match_reason === 'external_id' ? 0 : c.match_reason === 'same_address' ? 1 : 2);
+      return out.sort((a, b) => rank(a) - rank(b) || (a.distance_m ?? 1e9) - (b.distance_m ?? 1e9)).slice(0, 20);
     });
   }
 
@@ -215,6 +228,8 @@ export class LocalApi implements AtlasApi {
       if (input.external_place_id && db.saunas.some((s) => s.external_place_id === input.external_place_id)) {
         throw new ApiError('이미 등록된 항목입니다.', 'conflict');
       }
+      checkLocation(input.latitude, input.longitude);
+      const hasLoc = input.latitude != null && input.longitude != null;
       const s: Sauna = {
         id: uuid(),
         name: input.name.trim(),
@@ -230,11 +245,15 @@ export class LocalApi implements AtlasApi {
         website: input.website ?? null,
         opening_hours: input.opening_hours ?? null,
         admission_fee: input.admission_fee ?? null,
-        location_status: input.latitude != null ? 'confirmed' : 'unverified',
+        location_status: hasLoc ? 'confirmed' : 'unverified',
         operating_status: 'operating',
         moved_to_sauna_id: null,
         visibility: 'public',
         last_verified_at: input.last_verified_at ?? null,
+        parcel_address: input.parcel_address ?? null,
+        detail_address: input.detail_address ?? null,
+        location_source: hasLoc ? (input.location_source ?? null) : null,
+        location_verified_at: hasLoc ? now() : null,
         created_by: LOCAL_USER.id,
         created_at: now(),
         updated_at: now(),
@@ -248,9 +267,13 @@ export class LocalApi implements AtlasApi {
     await this.write((db) => {
       const s = db.saunas.find((x) => x.id === id);
       if (!s) throw new ApiError('사우나를 찾을 수 없습니다.', 'not_found');
+      const prev = { lat: s.latitude, lng: s.longitude };
+      if ('latitude' in patch || 'longitude' in patch) checkLocation(patch.latitude ?? s.latitude, patch.longitude ?? s.longitude);
       Object.assign(s, patch, { updated_at: now() });
       s.normalized_name = normalizeName(s.name);
       if (s.latitude != null) s.location_status = 'confirmed';
+      if (s.latitude == null) Object.assign(s, { location_source: null, location_verified_at: null });
+      else if (prev.lat !== s.latitude || prev.lng !== s.longitude || !s.location_verified_at) s.location_verified_at = now();
     });
   }
 

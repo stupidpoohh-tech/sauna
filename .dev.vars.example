@@ -1,0 +1,12 @@
+# 서버 전용 값. `cp .dev.vars.example .dev.vars` 후 채우세요. (.dev.vars는 .gitignore에 포함)
+# `npm run dev` / `vite preview`의 /api/address/* 와 `wrangler pages dev`가 이 파일을 읽습니다.
+# VITE_ 접두사를 붙이지 마세요. 붙이면 브라우저 번들에 들어갑니다.
+
+# 도로명주소 개발자센터(business.juso.go.kr) — 검색API(도로명주소) 승인키
+JUSO_SEARCH_KEY=
+# 도로명주소 개발자센터 — 좌표제공 API 승인키 (검색API 키와 별도 발급)
+JUSO_COORD_KEY=
+
+# (선택) 엔드포인트를 바꿔야 할 때만
+# JUSO_SEARCH_URL=https://business.juso.go.kr/addrlink/addrLinkApi.do
+# JUSO_COORD_URL=https://business.juso.go.kr/addrlink/addrCoordApi.do

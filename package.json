@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json",
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.ts",
     "test:e2e": "node tests/e2e/run.mjs"
@@ -18,6 +18,7 @@
     "@tanstack/react-query": "^5.108.6",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.88.0",
+    "proj4": "^2.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
@@ -31,6 +32,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "maplibre-gl": "^5.6.1",
     "pg": "^8.23.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",

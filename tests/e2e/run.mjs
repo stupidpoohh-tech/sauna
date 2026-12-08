@@ -81,6 +81,79 @@ const deselect = async () => {
 };
 const shot = (name) => page.screenshot({ path: join(OUT, `${name}.png`) });
 
+// ── 주소 API·지도 스타일 목(mock) ──────────────────────────────────────────
+// 실제 juso API는 이 환경에서 접속할 수 없으므로 서버 함수(/api/address/*)의 응답 형태를 흉내 냅니다.
+// 지도는 외부 타일 없이 배경만 있는 로컬 스타일로 띄워 핀 배치·드래그를 검증합니다.
+const MAP_STYLE = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9ece6' } }] };
+const addressCalls = { status: 0, search: [], coord: [] };
+function hashTo(q, span) {
+  let h = 0;
+  for (const ch of q) h = (h * 31 + ch.codePointAt(0)) % 100000;
+  return (h / 100000) * span;
+}
+function candidateFor(q) {
+  const n = q.replace(/\s+/g, ' ').trim();
+  return {
+    roadAddress: `테스트시 테스트구 ${n}`,
+    roadAddressFull: `테스트시 테스트구 ${n} (테스트동)`,
+    parcelAddress: `테스트시 테스트구 테스트동 ${Math.round(hashTo(n, 900)) + 1}`,
+    zipCode: '04524',
+    buildingName: '',
+    sido: '테스트시',
+    sigungu: '테스트구',
+    emd: '테스트동',
+    coordKey: { admCd: '1114010300', rnMgtSn: String(111403005000 + Math.round(hashTo(n, 999))), udrtYn: '0', buldMnnm: String(Math.round(hashTo(n, 500)) + 1), buldSlno: '0' },
+  };
+}
+async function mockAddressApi({ configured = true, coord = 'ok' } = {}) {
+  await page.unroute('**/api/address/**').catch(() => {});
+  await page.route('**/api/address/**', async (route) => {
+    const u = new URL(route.request().url());
+    const json = (status, body) => route.fulfill({ status, contentType: 'application/json; charset=utf-8', body: JSON.stringify(body) });
+    if (u.pathname.endsWith('/status')) {
+      addressCalls.status++;
+      return json(200, { search: configured, coord: configured, authRequired: false });
+    }
+    if (!configured) return json(503, { error: { code: 'not_configured', message: 'x' } });
+    if (u.pathname.endsWith('/search')) {
+      const q = u.searchParams.get('q') ?? '';
+      addressCalls.search.push(q);
+      if (/없는주소/.test(q)) return json(200, { total: 0, page: 1, perPage: 10, items: [] });
+      if (/한도/.test(q)) return json(429, { error: { code: 'rate_limited', message: 'x' } });
+      return json(200, { total: 1, page: 1, perPage: 10, items: [candidateFor(q)] });
+    }
+    if (u.pathname.endsWith('/coord')) {
+      const body = route.request().postDataJSON();
+      addressCalls.coord.push(body.coordKey);
+      if (coord === 'fail') return json(422, { error: { code: 'conversion_failed', message: 'x' } });
+      // 서울 서부 범위 안에서 주소마다 다른 좌표
+      const k = body.coordKey;
+      return json(200, { lat: 37.52 + hashTo(k.rnMgtSn + k.buldMnnm, 0.08), lng: 126.88 + hashTo(k.buldMnnm + k.rnMgtSn, 0.12) });
+    }
+    return route.continue();
+  });
+}
+// MapLibre는 CDN(jsdelivr)에서 불러오므로 같은 버전의 로컬 파일로 대신 응답합니다.
+const MAPLIBRE_DIR = join(ROOT, 'node_modules/maplibre-gl/dist');
+async function useLocalMapStyle(on) {
+  if (on) {
+    await page.route('https://cdn.jsdelivr.net/npm/maplibre-gl@*/dist/maplibre-gl.js', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: readFileSync(join(MAPLIBRE_DIR, 'maplibre-gl.js')) }));
+    await page.route('https://cdn.jsdelivr.net/npm/maplibre-gl@*/dist/maplibre-gl.css', (r) => r.fulfill({ status: 200, contentType: 'text/css', body: readFileSync(join(MAPLIBRE_DIR, 'maplibre-gl.css')) }));
+    await page.route('**/maps/hantang-style.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MAP_STYLE) }));
+  } else {
+    await page.unroute('https://cdn.jsdelivr.net/npm/maplibre-gl@*/dist/maplibre-gl.js').catch(() => {});
+    await page.unroute('https://cdn.jsdelivr.net/npm/maplibre-gl@*/dist/maplibre-gl.css').catch(() => {});
+    await page.unroute('**/maps/hantang-style.json').catch(() => {});
+  }
+}
+const pickerLatLng = async () => {
+  const el = page.locator('[data-testid="picked-coords"]').first();
+  const lat = await el.getAttribute('data-lat');
+  const lng = await el.getAttribute('data-lng');
+  return lat ? { lat: Number(lat), lng: Number(lng) } : null;
+};
+const inKorea = (p) => p && p.lat >= 33 && p.lat <= 38.7 && p.lng >= 124.5 && p.lng <= 132;
+
 await go('/explore?backend=local');
 await page.evaluate(() => localStorage.clear());
 
@@ -355,13 +428,42 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   let d = await db();
   const place = d.places.find((p) => p.custom_name === '스파레이');
   await go(`/my/saunas/${place.id}`);
+  await mockAddressApi();
+  await useLocalMapStyle(true);
   await page.click('[data-testid="confirm-location"]');
-  await page.getByLabel('장소 검색').fill('스파레이');
-  await page.getByRole('button', { name: '검색' }).click();
-  await page.fill('#ns-addr', '테스트시 테스트구 1');
-  await page.getByText('좌표 직접 입력 (선택)').click();
-  await page.getByLabel('위도').fill('37.55');
-  await page.getByLabel('경도').fill('126.95');
+  await page.waitForURL(/\/saunas\/new/);
+  await page.click('[data-testid="start-new-sauna"]');
+  check('이름은 기존 장소 이름으로 채워짐', await page.inputValue('#ns-name'), '스파레이');
+  checkTrue('위도·경도 입력란 없음', (await page.getByLabel(/위도|경도/).count()) === 0, null);
+  await page.fill('#ns-addr-q', '테스트로 1');
+  check('입력만으로는 주소 API를 호출하지 않음', addressCalls.search.length, 0);
+  await page.click('[data-testid="ns-addr-search"]');
+  await page.waitForSelector('[data-testid="address-candidate"]');
+  check('검색 버튼을 눌러 1회 호출', addressCalls.search.length, 1);
+  check('후보 선택 전에는 좌표 요청 없음', addressCalls.coord.length, 0);
+  checkTrue('후보에 지번 주소 표시', (await text('[data-testid="address-candidate"]')).includes('지번'), await text('[data-testid="address-candidate"]'));
+  await page.click('[data-testid="address-candidate"]');
+  await page.waitForSelector('[data-testid="location-picker"][data-status="ready"]', { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="picked-coords"]')?.getAttribute('data-lat'));
+  const fromAddr = await pickerLatLng();
+  check('좌표 요청 1회', addressCalls.coord.length, 1);
+  checkTrue('주소로 찾은 좌표가 대한민국 범위', inKorea(fromAddr), fromAddr);
+  checkTrue('지도에 핀 표시', (await page.locator('[data-testid="picker-marker"]').count()) === 1, null);
+  // 핀을 끌어 미세 조정
+  await page.locator('[data-testid="location-picker"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  const mk = await page.locator('[data-testid="picker-marker"]').boundingBox();
+  await page.mouse.move(mk.x + mk.width / 2, mk.y + mk.height - 4);
+  await page.mouse.down();
+  await page.mouse.move(mk.x + mk.width / 2 + 30, mk.y + mk.height - 4 - 20, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const dragged = await pickerLatLng();
+  checkTrue('핀 드래그로 좌표 변경', dragged && (dragged.lat !== fromAddr.lat || dragged.lng !== fromAddr.lng), { fromAddr, dragged });
+  checkTrue('드래그 후에도 대한민국 범위', inKorea(dragged), dragged);
+  checkTrue('드래그 방향(동·북)과 좌표 변화 일치', dragged.lng > fromAddr.lng && dragged.lat > fromAddr.lat, { fromAddr, dragged });
+  await page.fill('#ns-detail', '지하 1층');
+  await shot('locate-new-sauna-390');
   await page.click('[data-testid="register-sauna"]');
   await page.waitForURL((u) => u.pathname.startsWith('/my/saunas/'), { waitUntil: 'commit' });
   await page.waitForLoadState('networkidle');
@@ -370,6 +472,16 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   checkTrue('개인 장소가 공용 사우나와 연결', Boolean(linked?.sauna_id), linked?.sauna_id ?? null);
   check('공용 사우나 1곳 생성', d.saunas.length, 1);
   check('방문 수 유지', d.visits.filter((v) => v.user_place_id === linked.id).length, 10);
+  check('개인 장소를 새로 만들지 않음(같은 id)', linked.id, place.id);
+  const created = d.saunas[0];
+  check('도로명주소 저장', created.address, '테스트시 테스트구 테스트로 1');
+  checkTrue('지번주소 저장', (created.parcel_address ?? '').startsWith('테스트시 테스트구 테스트동'), created.parcel_address);
+  check('상세 주소 저장', created.detail_address, '지하 1층');
+  check('좌표 출처', created.location_source, 'address_api');
+  check('저장 좌표 = 지도 조정 좌표', [created.latitude, created.longitude], [dragged.lat, dragged.lng]);
+  check('위치 확인 상태', created.location_status, 'confirmed');
+  await useLocalMapStyle(false);
+  await page.unroute('**/api/address/**');
 
   await page.getByRole('tab', {name:'탕 도면', exact:true}).click();
   await page.getByRole('button', { name: '공개 설정', exact:true }).first().click();
@@ -423,6 +535,131 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
 });
 
 // ── 5. 화면 크기별 스크린샷 ────────────────────────────────────────────────
+// ── 4b. 주소 위치 등록: 오류 구분, 지도 직접 선택, 미확인 장소 일괄 등록 ─────────────
+await scenario('주소 API 미설정·결과 없음·변환 실패 구분, 지도 직접 선택', async () => {
+  await useLocalMapStyle(true);
+  // 서버 함수는 있지만 키가 없는 상태(미리보기 서버의 실제 응답)
+  await page.unroute('**/api/address/**').catch(() => {});
+  await go('/saunas/new?name=' + encodeURIComponent('직접선택탕'));
+  await page.click('[data-testid="start-new-sauna"]');
+  await page.waitForSelector('[data-testid="address-unavailable"]');
+  checkTrue('키 미설정 안내', (await text('[data-testid="address-unavailable"]')).includes('키가 서버에 설정되지 않았습니다'), await text('[data-testid="address-unavailable"]'));
+  await page.fill('#ns-addr', '테스트시 테스트구 직접로 9');
+  await page.waitForSelector('[data-testid="location-picker"][data-status="ready"]', { timeout: 20000 });
+  check('지도 선택 전 위치 미확인', (await text('[data-testid="location-state"]')).includes('위치 미확인'), true);
+  await page.locator('[data-testid="location-picker"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  const box = await page.locator('[data-testid="location-picker"]').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.6);
+  await page.waitForTimeout(150);
+  const picked = await pickerLatLng();
+  checkTrue('지도 클릭으로 핀 배치(대한민국 범위)', inKorea(picked), picked);
+  checkTrue('위치 확인됨 표시', (await text('[data-testid="location-state"]')).includes('지도에서 고른 위치'), await text('[data-testid="location-state"]'));
+  await page.click('[data-testid="register-sauna"]');
+  await page.waitForURL(/\/explore\/saunas\//, { waitUntil: 'commit' });
+  let d = await db();
+  const s1 = d.saunas.find((x) => x.name === '직접선택탕');
+  check('지도 선택 등록 — 출처 map_pick', s1?.location_source, 'map_pick');
+  check('지도 선택 등록 — 주소 저장', s1?.address, '테스트시 테스트구 직접로 9');
+
+  // 결과 없음 / 호출 한도 / 좌표 변환 실패
+  await mockAddressApi({ coord: 'fail' });
+  await go('/saunas/new?name=' + encodeURIComponent('변환실패탕'));
+  await page.click('[data-testid="start-new-sauna"]');
+  await page.fill('#ns-addr-q', '없는주소 123');
+  await page.click('[data-testid="ns-addr-search"]');
+  await page.waitForSelector('[data-testid="address-no-results"]');
+  checkTrue('결과 없음 안내', true, null);
+  await page.fill('#ns-addr-q', '한도 초과로');
+  await page.click('[data-testid="ns-addr-search"]');
+  await page.waitForSelector('[data-testid="address-error"]');
+  check('호출 제한 구분', await page.getAttribute('[data-testid="address-error"]', 'data-code'), 'rate_limited');
+  await page.fill('#ns-addr-q', '실패로 7');
+  await page.click('[data-testid="ns-addr-search"]');
+  await page.click('[data-testid="address-candidate"]');
+  await page.waitForSelector('[data-testid="coord-error"]');
+  check('좌표 변환 실패 구분', await page.getAttribute('[data-testid="coord-error"]', 'data-code'), 'conversion_failed');
+  check('변환 실패 시 임의 좌표 없음', await pickerLatLng(), null);
+  // 위치 미확인으로 저장(주소는 유지)
+  await page.click('[data-testid="register-sauna"]');
+  await page.waitForURL(/\/explore\/saunas\//, { waitUntil: 'commit' });
+  d = await db();
+  const s2 = d.saunas.find((x) => x.name === '변환실패탕');
+  check('미확인 저장 — 좌표 없음', [s2?.latitude, s2?.longitude, s2?.location_status], [null, null, 'unverified']);
+  check('미확인 저장 — 주소는 저장', s2?.address, '테스트시 테스트구 실패로 7');
+
+  // 같은 주소 재등록 → 중복 후보
+  await mockAddressApi();
+  await go('/saunas/new?name=' + encodeURIComponent('이름만다른탕'));
+  await page.click('[data-testid="start-new-sauna"]');
+  await page.fill('#ns-addr-q', '실패로 7');
+  await page.click('[data-testid="ns-addr-search"]');
+  await page.click('[data-testid="address-candidate"]');
+  await page.waitForSelector('[data-testid="duplicate-candidates"]');
+  checkTrue('같은 주소 중복 후보 표시', (await text('[data-testid="duplicate-candidates"]')).includes('같은 주소'), await text('[data-testid="duplicate-candidates"]'));
+  checkTrue('중복 확인 전 등록 비활성', await page.locator('[data-testid="register-sauna"]').isDisabled(), null);
+  // 등록된 사우나 검색(자체 DB)
+  await page.getByLabel('등록된 사우나 검색').fill('직접선택');
+  await page.waitForSelector('[data-testid="existing-saunas"]');
+  checkTrue('새로 등록한 사우나가 자체 DB 검색에 나옴', (await text('[data-testid="existing-saunas"]')).includes('직접선택탕'), null);
+  await useLocalMapStyle(false);
+});
+
+await scenario('미확인 장소 위치 일괄 등록 — 실패한 곳만 다시 시도, 기록 보존', async () => {
+  await mockAddressApi();
+  await useLocalMapStyle(true);
+  let d = await db();
+  const before = { places: d.places.length, visits: d.visits.length, wishes: d.wishlists.length, plans: d.plans.length };
+  const unlocatedBefore = d.places.filter((p) => !p.sauna_id).length;
+  await go('/my');
+  checkTrue('MY에 미확인 장소 안내', await page.locator('[data-testid="unlocated-banner"]').isVisible(), null);
+  await go('/my/locations');
+  check('미확인 장소만 표시', await page.locator('[data-testid="locate-row"]').count(), unlocatedBefore);
+  const targets = [];
+  for (let i = 0; i < 2; i++) {
+    const row = page.locator('[data-testid="locate-row"][data-status="unstaged"]').first();
+    const id = await row.getAttribute('data-place-id');
+    targets.push(id);
+    await row.locator('[data-testid="locate-open"]').click();
+    await row.getByLabel('주소 검색').fill(`일괄로 ${i + 11}`);
+    await row.getByRole('button', { name: '검색' }).click();
+    await row.locator('[data-testid="address-candidate"]').click();
+    await row.locator('[data-testid="location-picker"][data-status="ready"]').waitFor({ timeout: 20000 });
+    await page.waitForFunction((pid) => document.querySelector(`[data-place-id="${pid}"] [data-testid="picked-coords"]`)?.getAttribute('data-lat'), id);
+    const confirm = row.locator('[data-testid="locate-confirm"]');
+    if (await confirm.isDisabled()) {
+      const cb = row.getByRole('checkbox');
+      if (await cb.count()) await cb.check();
+    }
+    await confirm.click();
+  }
+  check('확정 대기 2곳', await page.locator('[data-testid="locate-row"][data-status="idle"]').count(), 2);
+  await shot('locate-batch-390');
+  // 쓰기 실패 → 실패 표시
+  await page.evaluate(() => localStorage.setItem('sauna-atlas:local:fail-writes', '1'));
+  await page.click('[data-testid="locate-save-all"]');
+  await page.waitForSelector('[data-testid="locate-retry"]', { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="locate-row"][data-status="saving"]').length === 0 && !document.querySelector('[data-testid="locate-save-all"][disabled]'));
+  check('실패 2곳 표시', await page.locator('[data-testid="locate-row"][data-status="failed"]').count(), 2);
+  d = await db();
+  check('실패 시 장소 변경 없음', d.places.filter((p) => targets.includes(p.id) && p.sauna_id).length, 0);
+  // 복구 후 실패한 곳만 다시 시도
+  await page.evaluate(() => localStorage.removeItem('sauna-atlas:local:fail-writes'));
+  await page.click('[data-testid="locate-retry"]');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="locate-done"] li').length === 2, null, { timeout: 15000 });
+  await page.waitForTimeout(300);
+  d = await db();
+  const linked = d.places.filter((p) => targets.includes(p.id));
+  check('두 장소 모두 연결(같은 id 유지)', linked.filter((p) => p.sauna_id).length, 2);
+  checkTrue('연결된 사우나 좌표가 대한민국 범위', linked.every((p) => inKorea(((s) => s && { lat: s.latitude, lng: s.longitude })(d.saunas.find((x) => x.id === p.sauna_id)))), null);
+  check('장소·방문·예정·평면도 수 보존', { places: d.places.length, visits: d.visits.length, wishes: d.wishlists.length, plans: d.plans.length }, before);
+  check('목록에서 저장된 곳 제외', await page.locator('[data-testid="locate-row"]').count(), unlocatedBefore - 2);
+  await go('/my/map');
+  await page.waitForTimeout(300);
+  await useLocalMapStyle(false);
+  await page.unroute('**/api/address/**');
+});
+
 await scenario('주요 화면 반응형 레이아웃', async () => {
   for (const w of [320, 360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });

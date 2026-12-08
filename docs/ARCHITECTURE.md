@@ -6,13 +6,18 @@
 브라우저 (React SPA, Cloudflare Pages 정적 호스팅)
  ├─ AtlasApi ── SupabaseApi ── supabase-js ──▶ Supabase (PostgREST · Auth · RPC)
  │           └─ LocalApi ──── localStorage   (체험 모드, 서버 규칙을 같은 방식으로 흉내)
- ├─ Kakao Maps JS SDK (지도 · 장소 검색 · 주소→좌표)  ※ JavaScript 키만 사용
+ ├─ MapLibre GL JS(CDN) ──▶ 자체 스타일 + OpenFreeMap 벡터 타일 (키 없음)
+ ├─ /api/address/* ──▶ Cloudflare Pages Functions (functions/, server/address.ts)
+ │                       ├─ 승인키: 서버 Secret(JUSO_SEARCH_KEY, JUSO_COORD_KEY)
+ │                       ├─ 도로명주소 검색 API → 후보(도로명·지번·좌표 키)
+ │                       ├─ 좌표제공 API → UTM-K(EPSG:5179) → proj4 → WGS84, 대한민국 범위 검사
+ │                       └─ 결과 캐시(Cache API) · 클라이언트별 호출 제한 · Supabase 로그인 확인
  └─ 서비스 워커 (앱 셸·정적 자산 캐시, API 응답은 캐시하지 않음)
 ```
 
 - 보안은 화면이 아니라 **데이터베이스**가 결정합니다. 모든 테이블에 RLS를 켜고, 기본 권한을 모두 회수한 뒤 필요한 권한만 명시적으로 부여합니다(열 단위 권한 포함).
 - 여러 테이블을 함께 바꾸는 작업(공개, 복제, 방문 예정 완료, 가져오기, 장소 병합, 신고 처리)은 `security definer` RPC로만 처리하고 함수 안에서 `auth.uid()`와 소유권을 확인합니다.
-- 프런트엔드에 들어가는 키는 Supabase **anon 키**와 Kakao **JavaScript 키**뿐입니다. service_role 키는 어디에도 쓰지 않습니다.
+- 프런트엔드에 들어가는 키는 Supabase **anon 키**뿐입니다. 주소 API 승인키는 서버 함수의 환경 변수에만 있고 응답·번들에 포함되지 않습니다(빌드 결과에서 검사). service_role 키는 어디에도 쓰지 않습니다.
 
 ## 2. 파생값 원칙
 
@@ -28,7 +33,7 @@
 |---|---|---|
 | `profiles` | 표시 이름. 가입 시 트리거로 생성 | 누구나 조회, 본인만 수정 |
 | `app_admins` | 관리자 목록. `is_admin()`이 참조 | 클라이언트 접근 불가(SQL Editor로만 추가) |
-| `saunas` | 공용 사우나 디렉터리. `normalized_name`(트리거), `external_place_id`(유일), `location_status`, `operating_status`, `moved_to_sauna_id`, `visibility` | 공개 항목은 누구나 조회. 등록은 로그인 사용자(`created_by`=본인 강제). 수정은 등록자·관리자, `visibility`는 관리자만 |
+| `saunas` | 공용 사우나 디렉터리. `normalized_name`(트리거), `address`(도로명주소 우선), `parcel_address`(지번), `detail_address`, `latitude/longitude`(WGS84, 대한민국 범위 제약), `location_status`, `location_source`(address_api/map_pick/legacy), `location_verified_at`(트리거 기록), `external_place_id`(유일), `operating_status`, `moved_to_sauna_id`, `visibility` | 공개 항목은 누구나 조회. 등록은 로그인 사용자(`created_by`=본인 강제). 수정은 등록자·관리자, `visibility`는 관리자만 |
 | `user_places` | 개인 장소. `sauna_id`가 비어 있으면 위치 미확인 개인 장소(`custom_name/category/region`). `(user_id, sauna_id)` 유일 | 본인만 |
 | `visits` | 완료 방문. 날짜·시간·만족도(1–5)·금액·동행·메모, `import_reference`(사용자별 유일) | 본인만 |
 | `wishlists` | 방문 예정. 장소당 진행 중(`planned`) 1건, 완료 시 `completed_visit_id` | 본인만 |
@@ -57,7 +62,7 @@
 | `complete_wishlist(id, date)` | 방문 예정 → 방문 기록. 두 번 호출해도 기록 1건 |
 | `link_place_to_sauna(place, sauna)` | 위치 미확인 장소를 공용 사우나에 연결. 이미 같은 사우나 장소가 있으면 기록을 병합 |
 | `import_records(hash, payload)` | 가져오기. 사용자별 advisory lock, 같은 해시는 `already_imported`, 방문 단위 참조키로 중복 무시, 실패 시 전체 롤백 |
-| `find_sauna_candidates(name, lat, lng, external_id)` | 중복 등록 후보: 외부 장소 ID 일치 / 같은 이름 / 150m 이내 / 비슷한 이름 |
+| `find_sauna_candidates(name, lat, lng, external_id, address, parcel_address)` | 중복 등록 후보: 외부 장소 ID 일치 / 같은 주소(도로명·지번, 공백·괄호 참고항목 무시) / 같은 이름 / 150m 이내 / 비슷한 이름. 뒤 두 인자는 선택 |
 | `resolve_report(id, action, note)` | 관리자: 대상 숨김·복구·기각 |
 | `resolve_suggestion(id, accept)` | 관리자: 수정 제안 반영·반려 |
 | `delete_my_account()` | 본인 계정과 모든 개인 기록 삭제(연쇄 삭제) |
@@ -91,11 +96,27 @@
 - 자동 저장: 변경 후 1.2초 디바운스, 실패 시 재시도. 저장 전 내용은 `localStorage`의 `sauna-atlas:draft:<planId>`에 임시 보관하고, 다음에 열 때 복원 여부를 묻습니다. 저장되지 않은 변경이 있으면 페이지 이탈을 확인합니다. 저장 실패 시 “저장됨”을 표시하지 않습니다.
 - 새 객체는 시트 밖을 눌러도 가장 가까운 시트 안쪽에 놓입니다.
 
-## 7. 지도
+## 7. 지도와 위치 등록
 
-- Kakao SDK는 `autoload=false`로 필요할 때만 불러옵니다. 키가 없거나 로드에 실패하면 목록으로 대체하고 그 이유를 표시합니다.
+- MapLibre GL JS는 `src/components/map/maplibre.js`가 필요할 때 CDN에서 불러옵니다. 스타일은 자체 스타일(`/maps/hantang-style.json`, OpenFreeMap 타일)이며 실패하면 OpenFreeMap Positron으로 대체하고, `VITE_MAP_STYLE_URL`로 바꿀 수 있습니다. 위치 선택 지도(`LocationPicker`)도 같은 로더·스타일을 씁니다. 불러오지 못하면 목록 또는 안내로 대체합니다. 좌표는 항상 `[lng, lat]` 순서로 MapLibre에 넘깁니다.
 - 나의 지도 마커는 방문 횟수를 숫자로 표시하며 크기는 30–60px 범위에서 방문 횟수에 따라 커집니다. 위치가 확인되지 않은 장소는 지도에 올리지 않습니다(임의 좌표 없음).
 - 탐색 지도는 공용 사우나만 표시하고 개인 방문 정보는 노출하지 않습니다.
+
+### 위치 등록 흐름 (`/saunas/new`, `/saunas/new?place=<개인 장소>`)
+1. 자체 DB에서 이미 등록된 사우나 검색(이름·도로명·지번 주소) → 있으면 연결
+2. 없으면 이름·시설 유형 → 주소 검색(검색 버튼·Enter로만 호출) → 후보 선택(도로명·지번 표시) → 좌표 요청 → 지도 핀 표시 → 핀 끌기·지도 누르기로 미세 조정 → 등록
+3. 주소 API가 없거나 실패: 주소를 직접 적고 지도에서 위치를 고르거나(`map_pick`), 좌표 없이 위치 미확인으로 저장. 변환 실패 시 좌표를 만들지 않습니다.
+4. 중복 확인: 이름·좌표·도로명/지번 주소로 `find_sauna_candidates`. 후보가 있으면 “다른 곳입니다” 확인 전에는 등록할 수 없습니다.
+5. 개인 장소의 위치 확인은 좌표가 있어야 확정하며 `link_place_to_sauna`로 연결합니다(개인 장소를 지우거나 새로 만들지 않음. 같은 사우나에 이미 연결된 개인 장소가 있을 때만 기존 규칙대로 기록을 병합).
+
+### 미확인 장소 위치 등록 (`/my/locations`)
+- 위치가 없는 개인 장소만 나열합니다. 장소마다 기존 사우나 후보 연결 또는 주소 검색 → 좌표 → 지도 확인 후 “확정 대기”로 모읍니다.
+- “N곳 저장”은 400ms 간격으로 차례로 저장하고, 실패한 장소만 다시 시도할 수 있습니다. 사우나를 만든 뒤 연결만 실패한 경우 다시 시도에서 사우나를 또 만들지 않습니다.
+
+### 주소 API 호출 제어
+- 브라우저: 입력 중 호출 없음, 같은 요청 공유(진행 중) + 10분 메모리 캐시, 요청 사이 최소 350ms 간격.
+- 서버 함수: 같은 검색어/주소 결과를 Cache API에 보관(검색 1일·좌표 7일), 클라이언트 IP별 분당 30회(인스턴스 단위), Supabase가 설정되어 있으면 로그인 토큰 확인.
+- 오류 구분: `not_configured`(키 없음) · `unavailable`(서버 함수 없음) · `invalid_request` · `unauthenticated` · `key_rejected` · `rate_limited` · `upstream_error` · `coord_not_found` · `conversion_failed`. 결과 없음은 오류가 아니라 빈 목록입니다. 지도 로드 실패는 `LocationPicker`가, 중복은 후보 목록이, DB 저장 실패는 화면 알림과 일괄 화면의 실패 표시가 따로 보여 줍니다.
 
 ## 8. 로컬 체험 모드
 

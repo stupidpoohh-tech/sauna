@@ -1,9 +1,9 @@
 /* SAUNA ATLAS service worker.
  * - App shell (navigation) : network first, cached index.html as offline fallback.
  * - Built assets (/assets/*, hashed) : cache first.
- * - Never caches API traffic (Supabase, Kakao) — personal data stays network-only.
+ * - Never caches API traffic (Supabase, /api/address/*, map tiles) — personal data stays network-only.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL = `sauna-atlas-shell-${VERSION}`;
 const ASSETS = `sauna-atlas-assets-${VERSION}`;
 
@@ -24,7 +24,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; // Supabase / Kakao / fonts: browser default
+  if (url.origin !== self.location.origin) return; // Supabase / map tiles / fonts: browser default
+  if (url.pathname.startsWith('/api/')) return; // server functions: never cached here
 
   if (req.mode === 'navigate') {
     event.respondWith(

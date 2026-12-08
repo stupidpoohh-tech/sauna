@@ -2,7 +2,7 @@ import { BathSprite } from '@/components/BathSprite';
 /** /my — personal hub (mobile entry point to calendar, statistics, plans, import and settings). */
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, CalendarDays, ChevronRight, Download, Heart, Settings, Shield, SquareDashed } from 'lucide-react';
+import { BarChart3, CalendarDays, ChevronRight, Download, Heart, MapPinned, Settings, Shield, SquareDashed } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMyAtlas } from '@/hooks/useAtlas';
 import { useAuth } from '@/stores/auth';
@@ -19,6 +19,7 @@ const LINKS = [
   { to: '/my/wishlist', label: '방문 예정', icon: Heart },
   { to: '/my/plans', label: '나의 탕 도면', icon: SquareDashed },
   { to: '/my/import', label: '데이터 가져오기', icon: Download },
+  { to: '/my/locations', label: '미확인 장소 위치 등록', icon: MapPinned },
   { to: '/my/settings', label: '설정', icon: Settings },
 ];
 
@@ -36,6 +37,7 @@ export function MyHomePage() {
     .filter((v) => v.visit_date <= atlas.today)
     .sort((a, b) => b.visit_date.localeCompare(a.visit_date) || b.created_at.localeCompare(a.created_at))
     .slice(0, 5);
+  const unlocatedCount = atlas.summaries.filter((s) => !s.hasLocation).length;
   const upcoming = atlas.data.wishlists
     .filter((w) => w.status === 'planned' && w.planned_date && w.planned_date >= atlas.today)
     .sort((a, b) => a.planned_date!.localeCompare(b.planned_date!))
@@ -50,6 +52,15 @@ export function MyHomePage() {
         <Stat label="방문한 장소" value={stats.totalPlaces} testId="my-total-places" />
         <Stat label={`${atlas.today.slice(0, 4)}년 방문`} value={stats.visitsThisYear} />
       </div>
+
+      {unlocatedCount > 0 && (
+        <div className="mt-6 px-5 lg:px-8">
+          <Link to="/my/locations" className="flex items-center justify-between rounded-md border border-line bg-surface px-3 py-2.5 text-[13px]" data-testid="unlocated-banner">
+            <span>위치 미확인 장소 {unlocatedCount}곳 · 주소로 위치를 등록하면 지도에 표시됩니다</span>
+            <ChevronRight className="size-4 shrink-0 text-mute" />
+          </Link>
+        </div>
+      )}
 
       {upcoming.length > 0 && (
         <section className="mt-8 px-5 lg:px-8">

@@ -1,7 +1,8 @@
 const cdn = 'https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist';
 let loading;
 
-function loadSDK() {
+/** MapLibre GL JS(SDK) 로더 — 위치 선택 지도와 공용으로 씁니다. */
+export function loadSDK() {
   if (!loading) {
     loading = new Promise((resolve, reject) => {
       const script = document.createElement('script');
@@ -25,12 +26,18 @@ function loadSDK() {
   return loading;
 }
 
+const fallback = 'https://tiles.openfreemap.org/styles/positron';
+/** 지도 스타일: 기본은 자체 스타일(/maps/hantang-style.json), 실패 시 OpenFreeMap Positron. */
+export function atlasStyles() {
+  const override = import.meta.env.VITE_MAP_STYLE_URL?.trim();
+  const primary = !override || override.replace(/\/$/, '') === fallback ? '/maps/hantang-style.json' : override;
+  return { primary, fallback };
+}
+
 export async function createAtlasMap(container, signal, deselect) {
   const sdk = await loadSDK();
   signal.throwIfAborted();
-  const fallback = 'https://tiles.openfreemap.org/styles/positron';
-  const override = import.meta.env.VITE_MAP_STYLE_URL?.trim();
-  const style = !override || override.replace(/\/$/, '') === fallback ? '/maps/hantang-style.json' : override;
+  const style = atlasStyles().primary;
   async function open(style) {
     const map = new sdk.Map({
       container, center: [126.978, 37.5665], zoom: 11,

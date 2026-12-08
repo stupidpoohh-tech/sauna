@@ -21,6 +21,7 @@ import { MyPlacePage } from '@/pages/MyPlacePage';
 import { CollectionPage } from '@/pages/CollectionPage';
 import { CalendarPage } from '@/pages/CalendarPage';
 import { ImportPage } from '@/pages/ImportPage';
+import { LocatePlacesPage } from '@/pages/LocatePlacesPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { MyHomePage } from '@/pages/MyHomePage';
 import { EditorNewPage } from '@/pages/EditorNewPage';
@@ -96,6 +97,7 @@ const router = createBrowserRouter([
           { path: '/my/statistics', element: auth(lazyPage(<StatisticsPage />)) },
           { path: '/my/settings', element: auth(<SettingsPage />) },
           { path: '/my/import', element: auth(<ImportPage />) },
+          { path: '/my/locations', element: auth(<LocatePlacesPage />) },
           { path: '/visits/new', element: auth(<VisitFormPage />) },
           { path: '/visits/:visitId/edit', element: auth(<VisitFormPage />) },
           { path: '/editor/new', element: auth(<EditorNewPage />) },

@@ -2,7 +2,7 @@ import { createClient, type PostgrestError, type SupabaseClient } from '@supabas
 import { config } from '../config';
 import { normalizePlan } from '../floorplan/migrate';
 import type { FloorPlan, Publication, Report, Review, Sauna, SaunaDirectoryRow, Suggestion, UserPlace, Visit, Wishlist } from '../types';
-import { ApiError, type AtlasApi, type MyData, type SessionUser } from './types';
+import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
   if (!e) return new ApiError('알 수 없는 오류가 발생했습니다.');
@@ -14,6 +14,7 @@ function toApiError(e: PostgrestError | { message: string; code?: string; status
   if (code === '23505') return new ApiError('이미 등록된 항목입니다.', 'conflict');
   if (code === '23514' || code === '22023' || code === '22P02') {
     if (/future visit/.test(msg)) return new ApiError('미래 날짜는 방문 예정으로 등록해 주세요.', 'validation');
+    if (/saunas_location_in_korea/.test(msg)) return new ApiError('좌표가 대한민국 범위를 벗어났습니다. 지도에서 위치를 다시 확인해 주세요.', 'validation');
     if (/location must be confirmed/.test(msg)) return new ApiError('장소 위치를 먼저 확정해야 공개할 수 있습니다.', 'validation');
     return new ApiError('입력값을 확인해 주세요.', 'validation');
   }
@@ -56,6 +57,11 @@ export class SupabaseApi implements AtlasApi {
   }
 
   // ── auth ────────────────────────────────────────────────────────────────
+  async getAccessToken(): Promise<string | null> {
+    const { data } = await this.sb.auth.getSession();
+    return data.session?.access_token ?? null;
+  }
+
   async getUser(): Promise<SessionUser | null> {
     const { data } = await this.sb.auth.getSession();
     const u = data.session?.user;
@@ -115,7 +121,7 @@ export class SupabaseApi implements AtlasApi {
     if (text) {
       const norm = text.toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
       const safe = text.replace(/[%*,()\\.:"]/g, ' ').trim();
-      req = req.or(`normalized_name.ilike.*${norm || safe}*,address.ilike.*${safe}*,region.ilike.*${safe}*`);
+      req = req.or(`normalized_name.ilike.*${norm || safe}*,address.ilike.*${safe}*,parcel_address.ilike.*${safe}*,region.ilike.*${safe}*`);
     }
     return must(await req.order(q.order==='recent'?'created_at':'name',{ascending:q.order!=='recent'}).limit(q.limit ?? 500)) as SaunaDirectoryRow[];
   }
@@ -124,13 +130,15 @@ export class SupabaseApi implements AtlasApi {
     return must(await this.sb.from('sauna_directory').select('*').eq('id', id).maybeSingle()) as SaunaDirectoryRow | null;
   }
 
-  async findSaunaCandidates(name: string, lat?: number | null, lng?: number | null, externalId?: string | null) {
+  async findSaunaCandidates(name: string, lat?: number | null, lng?: number | null, externalId?: string | null, address?: CandidateAddress) {
     return must(
       await this.sb.rpc('find_sauna_candidates', {
         p_name: name,
         p_lat: lat ?? null,
         p_lng: lng ?? null,
         p_external_place_id: externalId ?? null,
+        p_address: address?.road ?? null,
+        p_parcel_address: address?.parcel ?? null,
       }),
     );
   }
@@ -140,7 +148,7 @@ export class SupabaseApi implements AtlasApi {
     return must(
       await this.sb
         .from('saunas')
-        .insert({ ...input, created_by, location_status: input.latitude != null ? 'confirmed' : 'unverified' })
+        .insert({ ...input, created_by, location_status: input.latitude != null ? 'confirmed' : 'unverified', location_source: input.latitude != null ? (input.location_source ?? null) : null })
         .select('*')
         .single(),
     ) as Sauna;

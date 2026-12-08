@@ -3,6 +3,18 @@ export function normalizeName(name: string | null | undefined): string {
   return (name ?? '').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
+/** Normalize an address for duplicate detection (mirrors public.normalize_address in SQL). */
+export function normalizeAddress(address: string | null | undefined): string {
+  return (address ?? '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[\s\p{P}\p{S}]/gu, '');
+}
+
+/** 대한민국 영역(서버·DB와 같은 값). */
+export const KOREA_LAT = [33.0, 38.7] as const;
+export const KOREA_LNG = [124.5, 132.0] as const;
+export function insideKorea(lat: number | null | undefined, lng: number | null | undefined): boolean {
+  return lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng) && lat >= KOREA_LAT[0] && lat <= KOREA_LAT[1] && lng >= KOREA_LNG[0] && lng <= KOREA_LNG[1];
+}
+
 const PROVINCE_ALIASES: [RegExp, string][] = [
   [/^서울(특별시|시)?$/, '서울'],
   [/^부산(광역시|시)?$/, '부산'],

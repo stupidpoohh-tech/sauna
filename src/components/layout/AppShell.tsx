@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { House, BarChart3, CalendarDays, Compass, Download, LayoutGrid, Map as MapIcon, Plus, Settings, Shield, SquareDashed, User } from 'lucide-react';
+import { House, BarChart3, CalendarDays, Compass, Download, LayoutGrid, Map as MapIcon, MapPinned, Plus, Settings, Shield, SquareDashed, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
@@ -28,6 +28,7 @@ const MY_SUB = [
   { to: '/my/statistics', label: '한탕 결산', icon: BarChart3 },
   { to: '/my/plans', label: '나의 탕 도면', icon: SquareDashed },
   { to: '/my/import', label: '데이터 가져오기', icon: Download },
+  { to: '/my/locations', label: '미확인 장소 위치 등록', icon: MapPinned },
   { to: '/my/settings', label: '설정', icon: Settings },
 ];
 

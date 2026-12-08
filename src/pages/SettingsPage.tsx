@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, House, LogOut, Upload } from 'lucide-react';
+import { Download, House, LogOut, MapPinned, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useMyAtlas } from '@/hooks/useAtlas';
@@ -128,6 +128,9 @@ export function SettingsPage() {
           </Button>
           <ButtonLink to="/my/import">
             <Upload className="size-4" /> 가져오기
+          </ButtonLink>
+          <ButtonLink to="/my/locations">
+            <MapPinned className="size-4" /> 미확인 장소 위치 등록
           </ButtonLink>
         </div>
       </section>

@@ -111,6 +111,43 @@ describe.skipIf(!available)('database: RLS and RPC', () => {
     expect(byExt[0].match_reason).toBe('external_id');
   });
 
+  it('address location: server-set verification time, Korea bounds, same-address duplicates', async () => {
+    const r = await as(A,
+      `insert into public.saunas (name, category, address, parcel_address, detail_address, latitude, longitude, location_status, location_source)
+       values ('주소 테스트탕', 'bathhouse', '서울특별시 중구 세종대로 110', '서울특별시 중구 태평로1가 31', '지하 1층', 37.5665, 126.978, 'confirmed', 'address_api')
+       returning *`);
+    expect(r[0].location_verified_at).not.toBeNull();
+    expect(r[0].location_source).toBe('address_api');
+    // 위치 확인 시각은 클라이언트가 쓸 수 없음
+    await expectDenied(as(A, `insert into public.saunas (name, location_verified_at) values ('위조시각', now())`));
+    // 대한민국 밖 좌표 거부(임의 좌표·축 뒤바뀜 방지)
+    await expectDenied(as(A, `insert into public.saunas (name, latitude, longitude, location_status) values ('해외', 126.97, 37.56, 'confirmed')`));
+    // 좌표 없이 이름+주소만 등록 → 위치 미확인, 출처 없음
+    const u = await as(A, `insert into public.saunas (name, address, location_source) values ('미확인탕', '부산광역시 중구 중앙대로 1', 'map_pick') returning *`);
+    expect(u[0].location_status).toBe('unverified');
+    expect(u[0].location_source).toBeNull();
+    expect(u[0].location_verified_at).toBeNull();
+    // 같은 주소(공백·참고항목 차이)는 이름이 달라도 후보
+    const dup = await as(B, `select * from public.find_sauna_candidates('완전히 다른 이름', null, null, null, '서울특별시 중구 세종대로110 (태평로1가)', null)`);
+    expect(dup[0]?.id).toBe(r[0].id);
+    expect(dup[0]?.match_reason).toBe('same_address');
+    const byParcel = await as(null, `select * from public.find_sauna_candidates('또다른', null, null, null, null, '서울특별시 중구 태평로1가 31')`);
+    expect(byParcel.map((x) => x.match_reason)).toContain('same_address');
+    // 이전 4개 인자 호출도 동작
+    expect((await as(B, `select * from public.find_sauna_candidates('주소 테스트탕', null, null, null)`)).length).toBeGreaterThan(0);
+    // 새 열이 공개 디렉터리 뷰에 포함
+    const dir = await as(null, `select parcel_address, location_source from public.sauna_directory where id = $1`, [r[0].id]);
+    expect(dir[0].location_source).toBe('address_api');
+    // 등록자가 지도에서 좌표를 옮기면 확인 시각 갱신, 좌표 제거 시 출처·시각 제거
+    const before = r[0].location_verified_at as Date;
+    await new Promise((res) => setTimeout(res, 20));
+    const moved = await as(A, `update public.saunas set latitude = 37.5667, location_source = 'map_pick' where id = $1 returning location_verified_at, location_source`, [r[0].id]);
+    expect(new Date(moved[0].location_verified_at).getTime()).toBeGreaterThan(new Date(before).getTime());
+    const cleared = await as(A, `update public.saunas set latitude = null, longitude = null, location_status = 'unverified' where id = $1 returning location_verified_at, location_source`, [r[0].id]);
+    expect(cleared[0]).toEqual({ location_verified_at: null, location_source: null });
+    await client.query(`delete from public.saunas where id = any($1)`, [[r[0].id, u[0].id]]);
+  });
+
   it("isolates personal visits: B cannot read or attach to A's place", async () => {
     const p = await as(A, `insert into public.user_places (sauna_id) values ($1) returning id`, [saunaId]);
     placeA = p[0].id;

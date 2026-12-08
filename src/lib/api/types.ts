@@ -42,6 +42,12 @@ export interface SaunaQuery {
   limit?: number;
 }
 
+/** 중복 확인용 주소(도로명·지번) */
+export interface CandidateAddress {
+  road?: string | null;
+  parcel?: string | null;
+}
+
 export type PublicationSort = 'latest' | 'helpful' | 'verified';
 
 export interface PlanInput {
@@ -61,6 +67,8 @@ export interface AtlasApi {
 
   // auth
   getUser(): Promise<SessionUser | null>;
+  /** 같은 출처 서버 함수(주소 API) 호출용 로그인 토큰. 로컬 모드는 null. */
+  getAccessToken(): Promise<string | null>;
   onAuthChange(cb: (user: SessionUser | null) => void): () => void;
   signUp(email: string, password: string, displayName: string): Promise<{ needsConfirmation: boolean }>;
   signIn(email: string, password: string): Promise<void>;
@@ -72,7 +80,7 @@ export interface AtlasApi {
   // public directory
   listSaunas(q: SaunaQuery): Promise<SaunaDirectoryRow[]>;
   getSauna(id: string): Promise<SaunaDirectoryRow | null>;
-  findSaunaCandidates(name: string, lat?: number | null, lng?: number | null, externalId?: string | null): Promise<SaunaCandidate[]>;
+  findSaunaCandidates(name: string, lat?: number | null, lng?: number | null, externalId?: string | null, address?: CandidateAddress): Promise<SaunaCandidate[]>;
   createSauna(input: SaunaInput): Promise<Sauna>;
   updateSauna(id: string, patch: Partial<SaunaInput> & { operating_status?: Sauna['operating_status'] }): Promise<void>;
 
