@@ -23,6 +23,7 @@ const MAIN_NAV = [
 ];
 
 const MY_SUB = [
+  { to: '/my/wishlist', label: '한탕 계획', icon: CalendarDays },
   { to: '/my/map', label: '나의 한탕 지도', icon: MapIcon },
   { to: '/my/calendar', label: '한탕 일지', icon: CalendarDays },
   { to: '/my/statistics', label: '한탕 결산', icon: BarChart3 },
@@ -31,6 +32,10 @@ const MY_SUB = [
   { to: '/my/locations', label: '미확인 장소 위치 등록', icon: MapPinned },
   { to: '/my/settings', label: '설정', icon: Settings },
 ];
+
+export function HomeHeader() {
+  return <header className="home-header"><NavLink className="home-logo" to="/" aria-label="한탕주의보 홈"><Logo/></NavLink><nav className="home-global-nav" aria-label="주 메뉴">{MAIN_NAV.map(n=><NavLink key={n.to} to={n.to} end={n.end}>{n.label}</NavLink>)}</nav></header>;
+}
 
 function useIsAdmin() {
   const user = useAuth((s) => s.user);
@@ -55,7 +60,7 @@ export function AppShell() {
   return (
     <div className="flex h-dvh flex-col lg:flex-row">
       {/* desktop sidebar */}
-      <aside className={cn((location.pathname === '/' || /^\/(my|explore)\/saunas\/[^/]+$/.test(location.pathname)) && 'home-sidebar', 'hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex')}>
+      {location.pathname !== '/' && <aside className={cn((location.pathname === '/' || /^\/(my|explore)\/saunas\/[^/]+$/.test(location.pathname)) && 'home-sidebar', 'hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex')}>
         <div className="px-5 pt-6 pb-5">
           <NavLink to="/" aria-label="한탕주의보 홈">
             <Logo />
@@ -96,7 +101,7 @@ export function AppShell() {
         <div className="border-t border-line px-5 py-3 text-[12px] text-mute">
           {config.mode === 'local' ? '로컬 체험 모드' : user ? user.email : <NavLink to="/auth/login" className="text-pine">로그인</NavLink>}
         </div>
-      </aside>
+      </aside>}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ModeBanner />
