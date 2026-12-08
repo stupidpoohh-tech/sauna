@@ -1,3 +1,4 @@
+import { facilityArt } from '@/components/plan/facilityArt';
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Copy, Group, Lock, RotateCcw, RotateCw, Trash2, Unlock, X } from 'lucide-react';
 import { useEditor } from '@/stores/editor';
@@ -170,7 +171,7 @@ export function Inspector({ onClose, onRepeatFrom, className }: { onClose: () =>
           </div>
         </div>
 
-        <div>
+        {!facilityArt(o, def) && <div>
           <span className="mb-1 block text-[11px] text-mute">색상</span>
           <div className="flex flex-wrap gap-1.5">
             {[...new Set([def.color, ...COLOR_SWATCHES])].map((c) => (
@@ -185,7 +186,7 @@ export function Inspector({ onClose, onRepeatFrom, className }: { onClose: () =>
               />
             ))}
           </div>
-        </div>
+        </div>}
 
         {def.temperature && (
           <div className="w-32">
