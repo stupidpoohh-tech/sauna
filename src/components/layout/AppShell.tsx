@@ -102,9 +102,6 @@ export function AppShell() {
         <main className="min-h-0 flex-1 overflow-y-auto" id="main">
           <Outlet />
         </main>
-        <footer className="creator-footer">
-          <a href="https://dada-town.com/" aria-label="만든사람 · 다다타운 홈"><House size={16} aria-hidden="true" /> 만든사람</a>
-        </footer>
       </div>
 
       {/* mobile bottom nav */}

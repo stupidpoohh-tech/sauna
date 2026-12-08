@@ -111,7 +111,7 @@ export function AtlasMap({
       () => toast.error(new Error('현재 위치를 확인하지 못했습니다. 위치 권한을 확인해 주세요.')), { timeout: 8000 });
   };
   return (
-    <div className={`relative h-full w-full bg-[#F8F4E8] ${className ?? ''}`}>
+    <div className={`relative h-full w-full bg-[#ffffff] ${className ?? ''}`}>
       <div ref={box} className="absolute inset-0" style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />
       {status === 'loading' && (
         <div className="absolute inset-0 grid place-items-center">

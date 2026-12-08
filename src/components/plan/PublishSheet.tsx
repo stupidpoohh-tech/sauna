@@ -103,7 +103,7 @@ export function PublishSheet({
       <div className="mt-1 grid gap-5 sm:grid-cols-[1fr_1.1fr]">
         <div>
           <p className="eyebrow mb-2">공개될 도면 미리보기</p>
-          <div className="aspect-[5/4] overflow-hidden rounded-md border border-line bg-[#fbfaf6]">
+          <div className="aspect-[5/4] overflow-hidden rounded-md border border-line bg-[#ffffff]">
             <PlanSvg plan={snapshot} />
           </div>
           {facilities.length > 0 && <p className="mt-2 text-[12px] leading-relaxed text-mute">{facilities.map((f) => `${f.label} ${f.count}`).join(' · ')}</p>}

@@ -175,7 +175,7 @@ export function ComparePage() {
               </Select>
               {p && (
                 <>
-                  <div className="mt-3 aspect-[5/4] overflow-hidden rounded-md border border-line bg-[#fbfaf6]">
+                  <div className="mt-3 aspect-[5/4] overflow-hidden rounded-md border border-line bg-[#ffffff]">
                     <PlanSvg plan={p.public_canvas_data} />
                   </div>
                   <p className="mt-2 text-[12px] text-mute">{facilitySummary(p.public_canvas_data.objects).map((f) => `${f.label} ${f.count}`).join(' · ') || '시설 없음'}</p>

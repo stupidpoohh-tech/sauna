@@ -99,7 +99,7 @@ export function ZoomPan({ children, className }: { children: ReactNode; classNam
 
 export function PlanViewer({ plan, className, title }: { plan: PlanData; className?: string; title?: string }) {
   return (
-    <ZoomPan className={`bg-[#fbfaf6] ${className ?? ''}`}>
+    <ZoomPan className={`bg-[#ffffff] ${className ?? ''}`}>
       <PlanSvg plan={plan} title={title} showSmallLabels={false} />
     </ZoomPan>
   );

@@ -43,7 +43,7 @@ export function PlanSvg({
 /** Placeholder for places without a plan: an empty drafting sheet, never a stock image. */
 export function BlankPlan({ category, className, compact }: { category?: Category | null; className?: string; compact?: boolean }) {
   return (
-    <div className={cn('grid-paper relative flex h-full w-full items-center justify-center bg-[#fbfaf6]', className)}>
+    <div className={cn('grid-paper relative flex h-full w-full items-center justify-center bg-[#ffffff]', className)}>
       <div className="absolute inset-3 rounded-sm border border-dashed border-pine/25" aria-hidden />
       <div className="relative text-center">
         {category && <p className="eyebrow">{CATEGORY_LABEL[category]}</p>}
@@ -56,7 +56,7 @@ export function BlankPlan({ category, className, compact }: { category?: Categor
 export function PlanThumb({ plan, category, className, title }: { plan: PlanData | null | undefined; category?: Category | null; className?: string; title?: string }) {
   if (!plan || plan.objects.length === 0) return <BlankPlan category={category} className={className} compact={false} />;
   return (
-    <div className={cn('bg-[#fbfaf6]', className)}>
+    <div className={cn('bg-[#ffffff]', className)}>
       <PlanSvg plan={plan} title={title} padding={20} />
     </div>
   );

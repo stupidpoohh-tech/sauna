@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, LogOut, Upload } from 'lucide-react';
+import { Download, House, LogOut, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useMyAtlas } from '@/hooks/useAtlas';
@@ -153,6 +153,8 @@ export function SettingsPage() {
           </Button>
         </div>
       </section>
+
+      <a href="https://dada-town.com/" className="inline-flex items-center gap-2 py-3 text-[13px] text-mute hover:text-pine"><House size={15} aria-hidden="true" /> 만든 사람 · 다다타운</a>
 
       <ConfirmDialog
         open={deleteOpen}

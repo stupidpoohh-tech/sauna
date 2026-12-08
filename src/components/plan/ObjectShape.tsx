@@ -2,6 +2,7 @@
  * Draws one plan object (top-down vector module) inside its own local box (0,0)-(w,h).
  * Shared by the editor, read-only viewers and thumbnails.
  */
+import { facilityArt } from './facilityArt';
 import { memo } from 'react';
 import { getModule } from '@/lib/floorplan/modules';
 import { insetShapePath, shapePath } from '@/lib/floorplan/geometry';
@@ -54,7 +55,7 @@ function Label({ o, small }: { o: PlanObject; small: boolean }) {
   const cx = o.shape === 'corner' ? w * 0.36 : o.shape === 'lshape' ? w * 0.5 : w / 2;
   const ly = o.shape === 'lshape' ? Math.min(w, h) * 0.24 : cy;
   return (
-    <g transform={upright} style={{ pointerEvents: 'none', userSelect: 'none' }}>
+    <g transform={upright} stroke="white" strokeWidth={3} strokeLinejoin="round" paintOrder="stroke" style={{ pointerEvents: 'none', userSelect: 'none' }}>
       <text x={cx} y={temp ? ly - fs * 0.15 : ly} fontSize={fs} textAnchor="middle" dominantBaseline="middle" fill={shade(o.color, 0.78)} fontWeight={550}>
         {o.label}
       </text>
@@ -84,6 +85,10 @@ function Glyph({ o, uid }: { o: PlanObject; uid: string }) {
     </defs>
   );
 
+  const asset = facilityArt(o, def);
+  if (asset) {
+    return <image href={`/editor/${asset}.webp`} width={w} height={h} preserveAspectRatio={def.type === 'bath' ? 'none' : 'xMidYMid meet'} pointerEvents="none" />;
+  }
   switch (def.glyph) {
     case 'water': {
       const inset = insetShapePath(o.shape, w, h, Math.min(6, Math.min(w, h) / 8));

@@ -384,7 +384,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
               <path d={`M${grid * 5} 0 L0 0 0 ${grid * 5}`} fill="none" stroke="#426C61" strokeOpacity={0.16} strokeWidth={1} vectorEffect="non-scaling-stroke" />
             </pattern>
           </defs>
-          <rect x={0} y={0} width={doc.canvas.width} height={doc.canvas.height} fill="#FBFAF6" />
+          <rect x={0} y={0} width={doc.canvas.width} height={doc.canvas.height} fill="#ffffff" />
           {s * grid >= 6 && <rect x={0} y={0} width={doc.canvas.width} height={doc.canvas.height} fill={`url(#${uid}-grid)`} pointerEvents="none" />}
           <rect x={0} y={0} width={doc.canvas.width} height={doc.canvas.height} fill={`url(#${uid}-grid5)`} pointerEvents="none" />
           <rect x={0} y={0} width={doc.canvas.width} height={doc.canvas.height} fill="none" stroke="#CDD2CA" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" />

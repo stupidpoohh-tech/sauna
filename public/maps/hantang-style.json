@@ -13,7 +13,7 @@
       "id": "background",
       "type": "background",
       "paint": {
-        "background-color": "#F8F4E8"
+        "background-color": "#FFFFFF"
       }
     },
     {
@@ -180,7 +180,7 @@
         ]
       ],
       "paint": {
-        "fill-color": "#F8F4E8",
+        "fill-color": "#FFFFFF",
         "fill-opacity": [
           "interpolate",
           [
