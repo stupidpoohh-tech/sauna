@@ -77,7 +77,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
       const pad = 24;
       const bw = Math.max(1, b.maxX - b.minX);
       const bh = Math.max(1, b.maxY - b.minY);
-      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min((size.w - pad * 2) / bw, (size.h - pad * 2) / bh)));
+      const scale = Math.min(1.5, Math.max(MIN_SCALE, Math.min((size.w - pad * 2) / bw, (size.h - pad * 2) / bh)));
       setVp({ scale, x: b.minX - (size.w / scale - bw) / 2, y: b.minY - (size.h / scale - bh) / 2 });
     },
     [size.w, size.h],
@@ -87,7 +87,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
     const st = useEditor.getState().doc;
     const c = contentBounds(st.objects);
     const canvasBox = { minX: 0, minY: 0, maxX: st.canvas.width, maxY: st.canvas.height };
-    fitBox(c ? { minX: Math.min(0, c.minX), minY: Math.min(0, c.minY), maxX: Math.max(canvasBox.maxX, c.maxX), maxY: Math.max(canvasBox.maxY, c.maxY) } : canvasBox);
+    fitBox(c ?? canvasBox);
   }, [fitBox]);
 
   useEffect(() => {
