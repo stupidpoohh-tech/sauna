@@ -121,7 +121,7 @@ export function VisitFormPage() {
   if (isLoading) return <LoadingBlock className="h-full" />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!atlas) return null;
-  if (visitId && !editing) return <ErrorState error={new Error('방문 기록을 찾을 수 없습니다.')} />;
+  if (visitId && !editing && !remove.isPending && !remove.isSuccess) return <ErrorState error={new Error('방문 기록을 찾을 수 없습니다.')} />;
 
   if (saved) return <AfterSave placeId={saved.placeId} kind={saved.kind} onAnother={() => (setSaved(null), setChoice(null), setForm({ date: today, time: '', rating: null, amount: '', companion: '', memo: '' }))} />;
 

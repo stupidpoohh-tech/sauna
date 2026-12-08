@@ -82,7 +82,7 @@ function emptyDb(): Db {
 }
 
 function clone<T>(v: T): T {
-  return JSON.parse(JSON.stringify(v)) as T;
+  return v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T);
 }
 
 function distanceM(aLat: number, aLng: number, bLat: number, bLng: number): number {

@@ -93,9 +93,11 @@ export function ExplorePage() {
               ]}
             />
           )}
-          <ButtonLink to="/saunas/new" size="md" className="hidden lg:inline-flex">
-            <Plus className="size-4" /> 사우나 등록
-          </ButtonLink>
+          <span className="hidden shrink-0 lg:block">
+            <ButtonLink to="/saunas/new" size="md">
+              <Plus className="size-4" /> 사우나 등록
+            </ButtonLink>
+          </span>
         </div>
         <div className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:px-0" role="group" aria-label="시설 유형">
           <Chip active={!category} onClick={() => setCategory(null)}>

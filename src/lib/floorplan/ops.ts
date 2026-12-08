@@ -38,6 +38,10 @@ export function createObject(
     x = snap(x, g);
     y = snap(y, g);
   }
+  // keep new objects on the paper (a tap outside the sheet places at the nearest edge)
+  const { width: W, height: H } = plan.canvas;
+  x = width <= W ? Math.min(Math.max(0, x), W - width) : x;
+  y = height <= H ? Math.min(Math.max(0, y), H - height) : y;
   return {
     id: newId(),
     type: def.type,

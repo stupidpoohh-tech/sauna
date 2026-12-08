@@ -91,25 +91,31 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
   }, [fitBox]);
 
   useEffect(() => {
-    if (!fitted.current && size.w > 0) {
+    if (!fitted.current && size.w > 80 && size.h > 80) {
       fit();
       fitted.current = true;
     }
   }, [size.w, fit]);
 
   // keep the same canvas area visible when the container resizes (rotation, keyboard)
+  const viewTouched = useRef(false);
   const lastSize = useRef(size);
   useEffect(() => {
     const prev = lastSize.current;
     lastSize.current = size;
     if (!fitted.current || !prev.w || !size.w || (prev.w === size.w && prev.h === size.h)) return;
+    // until the user zooms or pans themselves, keep the whole sheet fitted
+    if (!viewTouched.current) {
+      fit();
+      return;
+    }
     setVp((v) => {
       const cx = v.x + prev.w / v.scale / 2;
       const cy = v.y + prev.h / v.scale / 2;
       const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, v.scale * Math.min(size.w / prev.w, size.h / prev.h)));
       return { scale, x: cx - size.w / scale / 2, y: cy - size.h / scale / 2 };
     });
-  }, [size]);
+  }, [size, fit]);
 
   const clientToCanvas = useCallback((cx: number, cy: number): Pt => {
     const r = wrap.current!.getBoundingClientRect();
@@ -118,6 +124,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
   }, []);
 
   const zoomAt = useCallback((factor: number, clientX: number, clientY: number) => {
+    viewTouched.current = true;
     const r = wrap.current!.getBoundingClientRect();
     setVp((v) => {
       const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, v.scale * factor));
@@ -160,7 +167,10 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
-      else setVp((v) => ({ ...v, x: v.x + e.deltaX / v.scale, y: v.y + e.deltaY / v.scale }));
+      else {
+        viewTouched.current = true;
+        setVp((v) => ({ ...v, x: v.x + e.deltaX / v.scale, y: v.y + e.deltaY / v.scale }));
+      }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
@@ -244,6 +254,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const r = wrap.current!.getBoundingClientRect();
       const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, (g.startScale * dist) / g.startDist));
+      viewTouched.current = true;
       setVp({ scale, x: g.startMidCanvas.x - (mid.x - r.left) / scale, y: g.startMidCanvas.y - (mid.y - r.top) / scale });
       return;
     }
@@ -299,6 +310,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
 
     if (g.kind === 'pan') {
       const v = g.startVp;
+      viewTouched.current = true;
       setVp({ ...v, x: v.x - (e.clientX - g.startClient.x) / v.scale, y: v.y - (e.clientY - g.startClient.y) / v.scale });
       return;
     }

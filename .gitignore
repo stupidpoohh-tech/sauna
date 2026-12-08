@@ -9,3 +9,4 @@ playwright-report
 tests/e2e/screenshots/*.png
 .DS_Store
 .wrangler
+tests/e2e/output/

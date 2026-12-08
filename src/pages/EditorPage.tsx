@@ -61,7 +61,7 @@ function SaveIndicator() {
     state === 'saving' ? '저장 중' : state === 'saved' ? '저장됨' : state === 'error' ? '저장 실패' : state === 'dirty' ? '저장 대기' : '';
   return (
     <span
-      className={cn('inline-flex items-center gap-1 text-[12px] whitespace-nowrap', state === 'error' ? 'text-danger' : 'text-mute')}
+      className={cn('inline-flex shrink-0 items-center gap-1 text-[11px] whitespace-nowrap', state === 'error' ? 'text-danger' : 'text-mute')}
       role="status"
       aria-live="polite"
       title={err ?? undefined}
@@ -189,20 +189,26 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
         <IconButton label="뒤로가기" onClick={() => navigate(backTo)}>
           <ArrowLeft className="size-5" />
         </IconButton>
-        <button type="button" onClick={() => setMetaOpen(true)} className="min-w-0 flex-1 rounded-md px-1.5 py-1 text-left hover:bg-ink/5" data-testid="plan-title">
-          <span className="block truncate text-[14px] font-semibold">{meta.title || place?.name || '평면도'}</span>
-          <span className="block truncate text-[11px] text-mute">{place?.name}</span>
-        </button>
-        <SaveIndicator />
+        <div className="min-w-0 flex-1">
+          <button type="button" onClick={() => setMetaOpen(true)} className="block w-full min-w-0 rounded-md px-1.5 pt-0.5 text-left hover:bg-ink/5" data-testid="plan-title">
+            <span className="block truncate text-[14px] font-semibold">{meta.title || place?.name || '평면도'}</span>
+          </button>
+          <div className="flex min-w-0 items-center gap-1.5 px-1.5 text-[11px] text-mute">
+            {meta.title && place?.name && <span className="truncate">{place.name}</span>}
+            <SaveIndicator />
+          </div>
+        </div>
         <IconButton label="실행 취소" disabled={!canUndo} onClick={() => st.getState().undo()}>
           <Undo2 className="size-5" />
         </IconButton>
         <IconButton label="다시 실행" disabled={!canRedo} onClick={() => st.getState().redo()}>
           <Redo2 className="size-5" />
         </IconButton>
-        <Button size="sm" variant={saveState === 'error' ? 'danger' : 'primary'} onClick={() => void saveNow()} className="ml-0.5 hidden sm:inline-flex">
-          <Save className="size-4" /> 저장
-        </Button>
+        <span className="ml-0.5 hidden sm:block">
+          <Button size="sm" variant={saveState === 'error' ? 'danger' : 'primary'} onClick={() => void saveNow()}>
+            <Save className="size-4" /> 저장
+          </Button>
+        </span>
         <IconButton label="저장" onClick={() => void saveNow()} className="sm:hidden">
           <Save className="size-5" />
         </IconButton>
