@@ -34,14 +34,14 @@ export function PublishSheet({
   const defaultTitle = plan.title || [place?.name, plan.floor, zoneLabel(plan.zone)].filter(Boolean).join(' ');
   const [title, setTitle] = useState(publication?.title ?? defaultTitle);
   const [description, setDescription] = useState(publication?.public_description ?? plan.description ?? '');
-  const [verified, setVerified] = useState<string>(publication?.last_verified_at ?? place?.lastVisit ?? '');
+  const [verified, setVerified] = useState<string>(publication?.last_verified_at ?? '');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setTitle(publication?.title ?? defaultTitle);
     setDescription(publication?.public_description ?? plan.description ?? '');
-    setVerified(publication?.last_verified_at ?? place?.lastVisit ?? '');
+    setVerified(publication?.last_verified_at ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -129,8 +129,13 @@ export function PublishSheet({
           <Field label="설명" htmlFor="pub-desc" optional>
             <Textarea id="pub-desc" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} placeholder="공간 구성이나 동선에 대한 설명" />
           </Field>
-          <Field label="최근 방문 확인일" htmlFor="pub-verified" optional hint="이 날짜의 방문을 기준으로 그렸다면 표시합니다.">
+          <Field label="최근 방문 확인일" htmlFor="pub-verified" optional hint="입력하면 공개됩니다. 개인 방문 기록은 자동으로 공개되지 않습니다.">
             <Input id="pub-verified" type="date" value={verified} onChange={(e) => setVerified(e.target.value)} />
+            {!verified && place?.lastVisit && (
+              <button type="button" className="mt-1.5 text-[12px] text-pine" onClick={() => setVerified(place.lastVisit!)}>
+                내 최근 방문일({place.lastVisit.replace(/-/g, '.')}) 넣기
+              </button>
+            )}
           </Field>
         </div>
       </div>

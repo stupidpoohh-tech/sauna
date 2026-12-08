@@ -1,0 +1,107 @@
+# SAUNA ATLAS
+
+나의 사우나를 기록하고, 새로운 사우나를 발견하다.
+
+방문 기록과 사용자가 직접 만든 내부 평면도를 아카이브하는 모바일 우선 웹 서비스입니다.
+사진은 업로드하거나 저장하지 않으며, 시설 내부는 모듈형 평면도(JSON)로만 기록합니다.
+
+| 영역 | 내용 |
+|---|---|
+| **EXPLORE** (공개) | 사우나 지도·검색, 사우나 상세, 공개 평면도, 리뷰, 신규 사우나 등록, 공개 평면도 복제, 신고·수정 제안 |
+| **MY ATLAS** (개인) | 방문 횟수 마커 지도, 방문 기록 CRUD, 컬렉션(도감 번호), 방문 예정, 캘린더, 통계·연간 아카이브, 평면도 에디터, 공개, 가져오기·내보내기 |
+
+## 빠른 시작
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env.local   # 값이 비어 있으면 로컬 체험 모드로 실행됩니다
+```
+
+```bash
+npm run dev
+```
+
+- 환경 변수를 넣지 않으면 **로컬 체험 모드**로 실행됩니다. 데이터는 이 브라우저(localStorage)에만 저장되고, 화면 상단에 그 사실이 항상 표시됩니다. 실제 서버에 연결된 것처럼 보이지 않도록 설계했습니다.
+- Supabase 값을 넣으면 실제 서버(회원가입·RLS)로 동작합니다. 연결 방법은 [docs/SETUP.md](docs/SETUP.md)를 참고하세요.
+- 주소 뒤에 `?backend=local`을 붙이면 Supabase가 설정되어 있어도 이 탭에서만 로컬 모드로 전환됩니다(`?backend=remote`로 해제). `VITE_ENABLE_LOCAL_MODE=false`이면 로컬 모드가 완전히 꺼집니다.
+
+## 스크립트
+
+| 명령 | 내용 |
+|---|---|
+| `npm run dev` | 개발 서버 |
+| `npm run build` | 타입 검사 + 프로덕션 빌드(`dist/`) |
+| `npm run test` | 단위 테스트 (가져오기 파서·통계·평면도 기하/연산/JSON·에디터 이력) |
+| `npm run test:db` | PostgreSQL RLS/RPC 통합 테스트 (`bash tests/db/reset.sh` 선행) |
+| `npm run test:e2e` | 프로덕션 빌드를 띄워 브라우저 E2E 실행 (`npm run build` 선행) |
+| `node scripts/gen-icons.mjs` | `public/icons/icon.svg`로 PWA PNG 아이콘 생성 |
+
+## 기술 구성
+
+React 19 · TypeScript · Vite · Tailwind CSS v4 · React Router · TanStack Query · Zustand · Recharts · Lucide ·
+Supabase(Postgres, Auth, RLS, RPC) · Kakao Maps JavaScript SDK / Local 검색 · Cloudflare Pages · PWA(서비스 워커)
+
+- 화면 글꼴은 명세에 따라 Pretendard(본문)와 Newsreader(제목 일부)를 CDN으로 불러옵니다.
+- 구조와 데이터 모델은 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 정리했습니다.
+- 테스트 범위와 최근 실행 결과는 [docs/TESTING.md](docs/TESTING.md)에 있습니다.
+
+## 디렉터리
+
+```
+src/
+  lib/domain/      가져오기 파서, 장소 요약(도감 번호·방문 수), 통계 — 순수 함수, 단위 테스트
+  lib/floorplan/   평면도 모듈 카탈로그, 기하(크기 조절·회전), 연산(반복 배치·레이어), JSON 정규화
+  lib/api/         AtlasApi 인터페이스 / SupabaseApi(운영) / LocalApi(체험 모드)
+  lib/kakao/       Kakao SDK 로더, 장소 검색, 주소→좌표
+  stores/          에디터 상태(실행 취소 이력·저장 상태), 인증, 토스트
+  pages/           라우트별 화면
+  components/      UI, 지도, 평면도 렌더러, 에디터
+supabase/migrations/  스키마 · RLS · RPC (단일 마이그레이션)
+data/initial-import/  최초 운영자 기록 원문(개인 가져오기용, 공용 시드 아님)
+tests/db/          Supabase 흉내 스텁 + RLS 통합 테스트
+tests/e2e/         Playwright 시나리오
+public/            PWA manifest·서비스 워커·아이콘, Cloudflare `_redirects`·`_headers`
+```
+
+## 최초 운영자 기록
+
+운영자 기록은 공용 시드로 넣지 않았습니다. 운영자가 로그인한 뒤 **MY → 데이터 가져오기**에서
+`data/initial-import/operator-visits.txt`를 붙여넣어 본인 계정에만 등록합니다.
+가져온 장소는 위치 미확인 개인 장소로 만들어지며(임의 좌표 없음), 장소 화면의 “위치 확인”으로 실제 지점과 연결합니다.
+기준 수치(20곳·47회·19곳·예정 1건 등)는 단위 테스트와 E2E에서 모두 검증합니다. 자세한 내용은 [data/initial-import/README.md](data/initial-import/README.md).
+
+## 구현 상태
+
+### 구현하고 이 환경에서 검증한 것
+
+- 전체 라우트와 화면(EXPLORE·MY ATLAS·에디터·관리자), 모바일 하단 탭/데스크톱 사이드바 반응형 레이아웃
+- 데이터베이스 스키마·RLS·RPC: 실제 PostgreSQL 16에서 Supabase 역할(anon/authenticated)과 `auth.uid()`를 흉내 내 **18개 통합 테스트 통과**
+  (사용자 간 격리, 소유자 위조 차단, 공개 스냅샷 정제·원본과 분리, 좋아요 1회, 복제 독립성, 공개 취소, 위치 미확인 장소 공개 차단, 방문 예정 완료 멱등성, 가져오기 원자성·멱등성, 장소 병합, 리뷰, 관리자 조치, 계정 삭제, 클라이언트/서버 정제 결과 일치)
+- 가져오기 파서와 운영자 기준 수치, 통계, 평면도 기하·연산·JSON, 에디터 이력: **46개 단위 테스트 통과**
+- 브라우저 E2E(로컬 모드, Chromium): **10개 시나리오 통과** — 가져오기·재가져오기, 통계·컬렉션·캘린더 수치, 방문 추가/삭제 반영, 미래 날짜→방문 예정, 에디터(탭 배치·드래그 배치·크기 조절·회전·원형 변경·샤워기 10개 반복·실행 취소/다시 실행·벽/문·자동 저장·새로고침 유지·화면 크기 전환), 저장 실패 시 “저장됨” 미표시와 복구, 여러 층, 컬렉션 썸네일, 위치 확인→공개→탐색 노출→좋아요→복제, 360/390/430/1440px 가로 넘침 없음
+- 프로덕션 빌드, PWA manifest·서비스 워커·아이콘, Cloudflare Pages SPA 라우팅·보안 헤더
+
+### 구현했지만 이 환경에서 실행해 보지 못한 것
+
+- **Kakao 지도·장소 검색·클러스터링**: 이 작업 환경에서 Kakao API에 접속할 수 없어 실제 키로 확인하지 못했습니다. 키가 없거나 SDK 로드에 실패하면 목록 화면으로 대체되며, 그 상태가 화면에 표시됩니다. 방문 수 마커(CustomOverlay)와 클러스터러 조합은 실제 키로 확인이 필요합니다.
+- **실제 Supabase 프로젝트와의 통신**(`SupabaseApi`): 쿼리·RPC 호출은 스키마와 맞춰 작성했고 동일한 SQL을 PostgreSQL에서 검증했지만, PostgREST·Supabase Auth를 거친 실제 호출(회원가입 메일 확인, 로그인 세션 유지 포함)은 실행하지 못했습니다.
+- **Cloudflare Pages 실제 배포**, 서비스 워커의 오프라인 동작, 설치형 PWA 동작.
+- iOS Safari·Android Chrome 실기기 터치(핀치 줌, 팔레트 세로 드래그). E2E는 데스크톱 Chromium의 마우스 포인터 이벤트로 검증했습니다.
+
+### 외부 설정이 필요한 것
+
+[docs/SETUP.md](docs/SETUP.md)에 대시보드 기준 절차를 적었습니다.
+
+1. Supabase 프로젝트 생성, 마이그레이션 실행, Auth URL 설정, 이메일 확인 정책
+2. 관리자 지정: SQL Editor에서 `insert into public.app_admins (user_id) values ('<사용자 UUID>');` (화면에서 스스로 관리자가 될 수 없습니다)
+3. Kakao Developers 앱 생성, JavaScript 키, 웹 플랫폼 도메인 등록
+4. Cloudflare Pages 프로젝트 연결과 환경 변수(`VITE_*` 세 개)
+
+### 이번 범위에서 제외한 것
+
+- 사진 업로드·저장(명세상 금지)
+- 이메일 외 소셜 로그인, 비밀번호 재설정 화면(Supabase 기본 메일 흐름은 대시보드 설정으로 사용 가능)
+- 푸시 알림, 다국어

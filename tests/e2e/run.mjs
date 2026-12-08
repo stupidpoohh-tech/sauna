@@ -348,7 +348,79 @@ await scenario('여러 층 평면도와 컬렉션 썸네일', async () => {
   checkTrue('컬렉션 첫 카드에 평면도 썸네일', objs > 3, objs);
 });
 
-// ── 4. 화면 크기별 스크린샷 ────────────────────────────────────────────────
+// ── 4. 위치 확인 → 공개 → 탐색 → 복제 ────────────────────────────────────────
+await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 복제', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let d = await db();
+  const place = d.places.find((p) => p.custom_name === '스파레이');
+  await go(`/my/saunas/${place.id}`);
+  await page.click('[data-testid="confirm-location"]');
+  await page.getByLabel('장소 검색').fill('스파레이');
+  await page.getByRole('button', { name: '검색' }).click();
+  await page.fill('#ns-addr', '테스트시 테스트구 1');
+  await page.getByText('좌표 직접 입력 (선택)').click();
+  await page.getByLabel('위도').fill('37.55');
+  await page.getByLabel('경도').fill('126.95');
+  await page.click('[data-testid="register-sauna"]');
+  await page.waitForURL((u) => u.pathname.startsWith('/my/saunas/'), { waitUntil: 'commit' });
+  await page.waitForLoadState('networkidle');
+  d = await db();
+  const linked = d.places.find((p) => p.custom_name === '스파레이' || p.sauna_id);
+  checkTrue('개인 장소가 공용 사우나와 연결', Boolean(linked?.sauna_id), linked?.sauna_id ?? null);
+  check('공용 사우나 1곳 생성', d.saunas.length, 1);
+  check('방문 수 유지', d.visits.filter((v) => v.user_place_id === linked.id).length, 10);
+
+  await page.getByRole('button', { name: /공개하기/ }).first().click();
+  await page.fill('#pub-title', '스파레이 1층');
+  await page.click('[data-testid="confirm-publish"]');
+  await page.waitForTimeout(400);
+  d = await db();
+  check('공개본 1개', d.publications.length, 1);
+  const pub = d.publications[0];
+  checkTrue('공개본에 개인 평가·메모 없음', !JSON.stringify(pub.public_canvas_data).includes('personal'), null);
+  check('공개본은 원본과 같은 객체 수', pub.public_canvas_data.objects.length, d.plans.find((p) => p.id === planId).canvas_data.objects.length);
+
+  // editing the original must not change the published snapshot
+  await go(`/editor/${planId}`);
+  await page.waitForSelector('[data-testid="editor-canvas"]');
+  const box = await page.locator('[data-testid="editor-canvas"]').boundingBox();
+  await page.getByRole('button', { name: '편의', exact: true }).click();
+  await page.click('[data-module="fan"]');
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.55);
+  await waitSaved();
+  d = await db();
+  check('원본 수정이 공개본에 자동 반영되지 않음', d.publications[0].public_canvas_data.objects.length, pub.public_canvas_data.objects.length);
+
+  await go('/explore');
+  const exploreText = await page.locator('main').innerText();
+  checkTrue('탐색에 공용 사우나 노출', exploreText.includes('스파레이'), exploreText.slice(0, 200));
+  checkTrue('탐색에 개인 방문 횟수 비노출', !exploreText.includes('10회'), null);
+  await go(`/explore/saunas/${pub.sauna_id}`);
+  const saunaText = await page.locator('main').innerText();
+  checkTrue('공개 상세에 주소 미등록 항목 표시', saunaText.includes('미등록'), null);
+  checkTrue('공개 상세에 개인 메모·방문 기록 비노출', !saunaText.includes('번째 방문'), null);
+  await page.click('[data-testid="publication-card"]');
+  await page.waitForSelector('[data-testid="like-button"]');
+  await shot('publication-390');
+  await page.click('[data-testid="like-button"]');
+  await page.waitForTimeout(200);
+  await page.click('[data-testid="like-button"]').catch(() => {});
+  await page.waitForTimeout(200);
+  d = await db();
+  checkTrue('좋아요는 사용자당 최대 1회', d.likes.length <= 1, d.likes.length);
+  const plansBefore = d.plans.length;
+  await page.click('[data-testid="like-button"]').catch(() => {});
+  await page.click('[data-testid="clone-button"]');
+  await page.waitForURL(/\/editor\//, { waitUntil: 'commit' });
+  await page.waitForSelector('[data-testid="editor-canvas"]');
+  d = await db();
+  check('복제로 내 평면도 1개 추가', d.plans.length, plansBefore + 1);
+  const copy = d.plans.find((p) => p.source_publication_id === pub.id);
+  checkTrue('복제본에 출처 보존', Boolean(copy), copy?.source_publication_id ?? null);
+  check('복제본 객체 수 = 공개본', copy.canvas_data.objects.length, pub.public_canvas_data.objects.length);
+});
+
+// ── 5. 화면 크기별 스크린샷 ────────────────────────────────────────────────
 await scenario('반응형 스크린샷 (360 / 390 / 430 / 1440)', async () => {
   for (const w of [360, 390, 430, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
