@@ -13,6 +13,7 @@ function NumField({ label, value, onCommit, min, max, step = 1, suffix }: { labe
   const [text, setText] = useState(String(Math.round(value * 10) / 10));
   useEffect(() => setText(String(Math.round(value * 10) / 10)), [value]);
   const commit = () => {
+    if (!text.trim()) return setText(String(value));
     let n = Number(text);
     if (!Number.isFinite(n)) return setText(String(value));
     if (min != null) n = Math.max(min, n);
@@ -149,8 +150,10 @@ export function Inspector({ onClose, onRepeatFrom, className }: { onClose: () =>
               max={359}
               value={o.rotation}
               aria-label="회전 각도"
-              onPointerDown={() => st.beginGesture()}
+              onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); st.beginGesture(); }}
               onPointerUp={() => st.endGesture()}
+              onPointerCancel={() => st.cancelGesture()}
+              onLostPointerCapture={() => st.endGesture()}
               onChange={(e) => {
                 const v = Number(e.target.value);
                 if (useEditor.getState().gestureBase) st.live(useEditor.getState().doc.objects.map((x) => (x.id === o.id ? { ...x, rotation: v } : x)));

@@ -20,6 +20,7 @@ const HISTORY_LIMIT = 120;
 
 interface EditorState {
   planId: string | null;
+  session: number;
   doc: PlanData;
   meta: PlanMeta;
   past: PlanData[];
@@ -82,6 +83,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
   return {
     planId: null,
+    session: 0,
     doc: { schemaVersion: 1, canvas: { width: 1000, height: 800, gridSize: 20 }, objects: [] },
     meta: { title: '', floor: '1F', zone: '', description: '' },
     past: [],
@@ -98,7 +100,7 @@ export const useEditor = create<EditorState>((set, get) => {
     gestureBase: null,
 
     load: (planId, doc, meta) =>
-      set({ planId, doc, meta, past: [], future: [], selection: [], armed: null, revision: 0, savedRevision: 0, saveState: 'idle', saveError: null, gestureBase: null }),
+      set({ session: get().session + 1, planId, doc, meta, multiSelect: false, lastSavedAt: null, past: [], future: [], selection: [], armed: null, revision: 0, savedRevision: 0, saveState: 'idle', saveError: null, gestureBase: null }),
 
     setMeta: (patch) => set({ meta: { ...get().meta, ...patch }, ...changed() }),
 

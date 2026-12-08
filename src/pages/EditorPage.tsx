@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useBlocker, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Check, CloudOff, Grid3x3, Loader2, Magnet, MoreHorizontal, MousePointerSquareDashed, Redo2, Save, Share2, Trash2, Undo2 } from 'lucide-react';
@@ -30,13 +30,14 @@ export function EditorPage() {
   const [draft, setDraft] = useState<PlanDraft | null>(null);
 
   const load = useEditor((s) => s.load);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const p = planQ.data;
     if (!p || loadedFor.current === p.id) return;
     loadedFor.current = p.id;
     load(p.id, p.canvas_data, { title: p.title, floor: p.floor, zone: p.zone, description: p.description ?? '' });
+    setDraft(null);
     const d = readDraft(p.id);
-    if (d && JSON.stringify(normalizePlan(d.doc)) !== JSON.stringify(p.canvas_data) && d.at > Date.parse(p.updated_at)) setDraft(d);
+    if (d && (JSON.stringify(normalizePlan(d.doc)) !== JSON.stringify(p.canvas_data) || JSON.stringify(d.meta) !== JSON.stringify({ title: p.title, floor: p.floor, zone: p.zone, description: p.description ?? '' })) && d.at > Date.parse(p.updated_at)) setDraft(d);
     else if (d) clearDraft(p.id);
   }, [planQ.data, load]);
 

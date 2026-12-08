@@ -55,6 +55,7 @@ export function Palette({ canvas, onRepeat, className }: { canvas: RefObject<Can
 
   const onDown = (def: ModuleDef) => (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === 'mouse') e.currentTarget.setPointerCapture(e.pointerId);
     pending.current = { def, x: e.clientX, y: e.clientY, id: e.pointerId, started: false };
   };
 
@@ -65,7 +66,7 @@ export function Palette({ canvas, onRepeat, className }: { canvas: RefObject<Can
     const dy = e.clientY - p.y;
     if (!p.started) {
       // vertical intent = drag to canvas; horizontal = let the list scroll
-      if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
+      if (e.pointerType === 'mouse' ? Math.hypot(dx, dy) > 8 : Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
         p.started = true;
         (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
       } else if (Math.abs(dx) > 10) {

@@ -104,17 +104,10 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
     const prev = lastSize.current;
     lastSize.current = size;
     if (!fitted.current || !prev.w || !size.w || (prev.w === size.w && prev.h === size.h)) return;
-    // until the user zooms or pans themselves, keep the whole sheet fitted
-    if (!viewTouched.current) {
-      fit();
-      return;
-    }
-    setVp((v) => {
-      const cx = v.x + prev.w / v.scale / 2;
-      const cy = v.y + prev.h / v.scale / 2;
-      const scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, v.scale * Math.min(size.w / prev.w, size.h / prev.h)));
-      return { scale, x: cx - size.w / scale / 2, y: cy - size.h / scale / 2 };
-    });
+    // Opening the inspector must not rescale the object beneath an active pointer.
+    // Keep screen coordinates stable during gestures; otherwise retain the view centre.
+    if (gesture.current.kind !== 'none') return;
+    setVp((v) => ({ ...v, x: v.x + (prev.w - size.w) / v.scale / 2, y: v.y + (prev.h - size.h) / v.scale / 2 }));
   }, [size, fit]);
 
   const clientToCanvas = useCallback((cx: number, cy: number): Pt => {
@@ -140,6 +133,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
     const st = useEditor.getState();
     const obj = createObject(subtype, p, st.doc, { shape, snapToGrid: st.snap });
     st.add([obj]);
+    st.arm(null);
   }, []);
 
   useImperativeHandle(
@@ -349,6 +343,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
       }
       setMarquee(null);
     }
+    if (cancelled) setMarquee(null);
     gesture.current = { kind: 'none' };
   };
 
@@ -374,6 +369,7 @@ export const EditorCanvas = forwardRef<CanvasHandle, { className?: string }>(fun
           onPointerMove={onPointerMove}
           onPointerUp={(e) => finish(e, false)}
           onPointerCancel={(e) => finish(e, true)}
+          onLostPointerCapture={(e) => { if (pointers.current.has(e.pointerId)) finish(e, true); }}
           onContextMenu={(e) => e.preventDefault()}
         >
           <defs>
