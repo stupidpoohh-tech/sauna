@@ -1,7 +1,7 @@
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
 const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
 const kakaoJsKey = (import.meta.env.VITE_KAKAO_JS_KEY as string | undefined)?.trim() || '';
-const localAllowed = (import.meta.env.VITE_ENABLE_LOCAL_MODE as string | undefined)?.trim() !== 'false';
+const localAllowed = true; // Isolated review branch only: browser-local fixtures.
 
 export type BackendMode = 'supabase' | 'local' | 'unconfigured';
 
