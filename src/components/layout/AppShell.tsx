@@ -106,7 +106,7 @@ export function AppShell() {
 
       {/* mobile bottom nav */}
       <nav className="safe-bottom relative z-40 shrink-0 border-t border-line bg-surface/97 backdrop-blur lg:hidden" aria-label="주 메뉴">
-        <ul className="mx-auto grid h-16 max-w-lg grid-cols-5">
+        <ul className="mx-auto grid h-[60px] max-w-lg grid-cols-5">
           {MAIN_NAV.map((n) => (
             <li key={n.to} className="flex">
               <NavLink
@@ -119,7 +119,7 @@ export function AppShell() {
                 }}
               >
                 {n.primary ? (
-                  <span className="grid size-11 place-items-center rounded-full bg-danger text-white shadow-float">
+                  <span className="grid size-11 place-items-center rounded-full bg-[#EC2735] text-white">
                     <n.icon className="size-6" strokeWidth={2} />
                   </span>
                 ) : (

@@ -160,7 +160,7 @@ export class LocalApi implements AtlasApi {
     };
   }
 
-  async listSaunas(q: { query?: string; category?: string | null; limit?: number }) {
+  async listSaunas(q: { query?: string; category?: string | null; limit?: number; order?: "recent" }) {
     return this.query((db) => {
       const text = q.query?.trim().toLowerCase();
       const norm = normalizeName(text);
@@ -168,7 +168,7 @@ export class LocalApi implements AtlasApi {
         .filter((s) => s.visibility === 'public')
         .filter((s) => !q.category || s.category === q.category)
         .filter((s) => !text || s.normalized_name.includes(norm) || (s.address ?? '').toLowerCase().includes(text) || (s.region ?? '').includes(text))
-        .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+        .sort((a, b) => q.order==='recent'?b.created_at.localeCompare(a.created_at):a.name.localeCompare(b.name, 'ko'))
         .slice(0, q.limit ?? 500)
         .map((s) => this.directoryRow(db, s));
     });

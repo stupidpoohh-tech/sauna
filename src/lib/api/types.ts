@@ -36,6 +36,7 @@ export interface MyData {
 }
 
 export interface SaunaQuery {
+  order?: "recent";
   query?: string;
   category?: Category | null;
   limit?: number;

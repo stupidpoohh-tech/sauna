@@ -108,7 +108,7 @@ export class SupabaseApi implements AtlasApi {
   }
 
   // ── directory ───────────────────────────────────────────────────────────
-  async listSaunas(q: { query?: string; category?: string | null; limit?: number }) {
+  async listSaunas(q: { query?: string; category?: string | null; limit?: number; order?: "recent" }) {
     let req = this.sb.from('sauna_directory').select('*').eq('visibility', 'public');
     if (q.category) req = req.eq('category', q.category);
     const text = q.query?.trim();
@@ -117,7 +117,7 @@ export class SupabaseApi implements AtlasApi {
       const safe = text.replace(/[%*,()\\.:"]/g, ' ').trim();
       req = req.or(`normalized_name.ilike.*${norm || safe}*,address.ilike.*${safe}*,region.ilike.*${safe}*`);
     }
-    return must(await req.order('name').limit(q.limit ?? 500)) as SaunaDirectoryRow[];
+    return must(await req.order(q.order==='recent'?'created_at':'name',{ascending:q.order!=='recent'}).limit(q.limit ?? 500)) as SaunaDirectoryRow[];
   }
 
   async getSauna(id: string) {
