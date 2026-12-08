@@ -58,7 +58,6 @@ export function ExplorePage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="bath-heading"><img src="/brand-logo.png" alt="한탕주의보" /><p>사우나·목욕탕 방문 기록 &amp; 아카이브</p><BathSprite name="bathhouse" size={104} className="ml-auto" /></header>
       <div className="z-10 border-b border-line bg-surface/95 px-4 pt-3 pb-2 backdrop-blur lg:px-8 lg:pt-6">
         <div className="mb-3 flex items-center justify-between lg:hidden">
           <div className="flex items-center gap-2"><Logo /><BathSprite name="mascot" size={48} /></div>
@@ -210,7 +209,7 @@ function SelectedSaunaCard({ sauna, onClose }: { sauna: SaunaDirectoryRow; onClo
         </IconButton>
       </div>
       <div className="mt-3 flex items-center gap-4 text-[13px]">
-        <span className="num">공개 평면도 {sauna.public_plan_count}</span>
+        <span className="num">공개 탕 도면 {sauna.public_plan_count}</span>
         <RatingDisplay value={sauna.avg_rating} count={sauna.review_count || undefined} />
       </div>
       {facilities.length > 0 && <p className="mt-1.5 truncate text-[12px] text-mute">{facilities.map((f) => `${f.label} ${f.count}`).join(' · ')}</p>}

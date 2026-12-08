@@ -45,7 +45,7 @@ export function EditorNewPage() {
 
   return (
     <div className="mx-auto max-w-xl px-5 pb-10 lg:px-8">
-      <PageHeader eyebrow="Floor plan" title="새 평면도" className="px-0 lg:px-0" />
+      <PageHeader eyebrow="Floor plan" title="탕 설계소 · 새 도면" className="px-0 lg:px-0" />
       <div className="space-y-5">
         <div>
           <p className="mb-1.5 text-[13px] font-medium">사우나</p>

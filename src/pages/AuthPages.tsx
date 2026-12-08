@@ -140,7 +140,7 @@ export function SignupPage() {
       }
     >
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="닉네임" htmlFor="name" hint="공개 평면도와 평가에 표시됩니다." error={nameErr}>
+        <Field label="닉네임" htmlFor="name" hint="공개 탕 도면와 평가에 표시됩니다." error={nameErr}>
           <Input id="name" autoComplete="nickname" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} required />
         </Field>
         <Field label="이메일" htmlFor="email" hint="다른 사용자에게 공개되지 않습니다.">

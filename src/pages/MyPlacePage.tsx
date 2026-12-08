@@ -113,7 +113,7 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
             action={
               s.plans.length > 0 && (
                 <Button size="sm" variant="quiet" onClick={() => setFloorOpen(true)}>
-                  <Plus className="size-4" /> 새 평면도
+                  <Plus className="size-4" /> 탕 설계소 · 새 도면
                 </Button>
               )
             }
@@ -241,7 +241,7 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
           </Link>
           {pub?.status === 'published' && (
             <Link to={`/explore/plans/${pub.id}`} className="flex h-12 items-center rounded-md px-3 text-[14px] hover:bg-ink/5">
-              공개 평면도 보기
+              공개 탕 도면 보기
             </Link>
           )}
           <button type="button" className="h-12 rounded-md px-3 text-left text-[14px] text-danger hover:bg-ink/5" onClick={() => (setMenuOpen(false), setDeleteOpen(true))}>
@@ -254,7 +254,7 @@ function PlaceDetail({ s, visits, today }: { s: PlaceSummary; visits: Visit[]; t
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title="이 장소를 삭제할까요?"
-        body={`방문 기록 ${s.visitCount}건, 평면도 ${s.plans.length}개, 방문 예정이 함께 삭제됩니다. 이미 공개한 평면도 스냅샷은 남으며 나의 평면도에서 공개 취소할 수 있습니다.`}
+        body={`방문 기록 ${s.visitCount}건, 평면도 ${s.plans.length}개, 방문 예정이 함께 삭제됩니다. 이미 공개한 평면도 스냅샷은 남으며 나의 탕 도면에서 공개 취소할 수 있습니다.`}
         confirmLabel="삭제"
         danger
         loading={del.isPending}

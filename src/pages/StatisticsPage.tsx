@@ -49,7 +49,7 @@ export function StatisticsPage() {
   if (stats.totalVisits === 0 && period === 'all')
     return (
       <div className="mx-auto max-w-5xl">
-        <PageHeader eyebrow="Statistics" title="방문 통계" />
+        <PageHeader eyebrow="Statistics" title="한탕 결산" />
         <EmptyState title="아직 통계로 보여 드릴 방문 기록이 없습니다" body="방문을 기록하면 월별·지역별·요일별 통계가 실제 기록으로 계산됩니다." action={<ButtonLink to="/visits/new" variant="primary">방문 기록하기</ButtonLink>} />
       </div>
     );
@@ -59,7 +59,7 @@ export function StatisticsPage() {
 
   return (
     <div className="mx-auto max-w-5xl pb-12">
-      <PageHeader eyebrow="Statistics" title={isYear ? `${period}년 사우나 기록` : '방문 통계'} />
+      <PageHeader eyebrow="Statistics" title={isYear ? `${period}년 사우나 기록` : '한탕 결산'} />
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-5 lg:px-8">
         <Segmented
           size="sm"

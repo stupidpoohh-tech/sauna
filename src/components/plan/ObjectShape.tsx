@@ -87,23 +87,19 @@ function Glyph({ o, uid }: { o: PlanObject; uid: string }) {
   switch (def.glyph) {
     case 'water': {
       const inset = insetShapePath(o.shape, w, h, Math.min(6, Math.min(w, h) / 8));
-      const s = Math.min(w, h);
+      const cold = o.subtype === 'cold_bath';
+      const pattern = uid + '-water-' + o.id;
       return (
         <>
-          <path d={d} fill={fill} stroke={line} strokeWidth={1.4} {...NS} />
-          {inset && <path d={inset.d} transform={inset.transform} fill="none" stroke="#fff" strokeOpacity={0.75} strokeWidth={1} {...NS} />}
-          {s > 70 && (
-            <path
-              d={`M${w * 0.16} ${h * 0.24} q${s * 0.04} ${-s * 0.035} ${s * 0.08} 0 t${s * 0.08} 0`}
-              fill="none"
-              stroke={line}
-              strokeOpacity={0.45}
-              strokeWidth={1}
-              strokeLinecap="round"
-              {...NS}
-              transform={o.shape === 'corner' ? `translate(0 ${h * 0.3})` : undefined}
-            />
-          )}
+          <defs><pattern id={pattern} patternUnits="userSpaceOnUse" width="26" height="20">
+            <path d="M1 7h6V5h6m4 10h6" fill="none" stroke="#fff" opacity=".8" strokeWidth="2"/>
+            {cold ? <path d="M18 2h4v4h-4z" fill="#d3fbff" stroke="#347ab4"/> : <path d="M4 18v-3h2v-3" fill="none" stroke="#fff" strokeWidth="1.5"/>}
+          </pattern></defs>
+          <path d={d} fill={fill} stroke="#263f67" strokeWidth="2" {...NS}/>
+          {inset && <g transform={inset.transform}>
+            <path d={inset.d} fill={cold ? '#46bfea' : '#83d8da'} stroke={line} strokeWidth="1.5" {...NS}/>
+            <path d={inset.d} fill={'url(#' + pattern + ')'}/>
+          </g>}
         </>
       );
     }

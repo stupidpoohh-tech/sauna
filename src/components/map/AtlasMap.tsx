@@ -27,25 +27,27 @@ function markerEl(p: MapPoint, variant: 'public' | 'personal', selected: boolean
   el.setAttribute('aria-label', p.title);
   el.title = p.title;
   if (variant === 'public') {
-    const s = selected ? 22 : 16;
-    Object.assign(el.style, { width: `${s}px`, height: `${s}px`, background: '#426C61', border: '2.5px solid #fff', boxShadow: '0 1px 4px rgb(0 0 0 / 0.25)' });
+    el.textContent = '♨';
+    el.style.color = 'white';
+    const s = selected ? 32 : 26;
+    Object.assign(el.style, { width: `${s}px`, height: `${s}px`, background: '#0756AB', border: '2.5px solid #fff', boxShadow: '0 1px 4px rgb(0 0 0 / 0.25)' });
   } else {
     const visited = (p.count ?? 0) > 0;
     const s = visited ? markerSize(p.count ?? 0) : 28;
     Object.assign(el.style, {
       width: `${s}px`,
       height: `${s}px`,
-      background: visited ? '#304F46' : 'rgba(255,255,255,0.92)',
-      color: visited ? '#fff' : '#304F46',
-      border: visited ? '2px solid #fff' : '2px solid #304F46',
+      background: visited ? '#073C80' : 'rgba(255,255,255,0.92)',
+      color: visited ? '#fff' : '#073C80',
+      border: visited ? '2px solid #fff' : '2px solid #073C80',
       boxShadow: '0 1px 5px rgb(0 0 0 / 0.22)',
       position: 'relative',
     });
     el.textContent = visited ? String(p.count) : '';
-    if (!visited) el.innerHTML = '<span style="width:6px;height:6px;border-radius:9999px;background:#304F46;display:block"></span>';
+    if (!visited) el.innerHTML = '<span style="width:6px;height:6px;border-radius:9999px;background:#073C80;display:block"></span>';
     if (p.planned && visited) {
       const b = document.createElement('span');
-      Object.assign(b.style, { position: 'absolute', top: '-5px', right: '-5px', width: '14px', height: '14px', borderRadius: '9999px', background: '#fff', border: '2px solid #304F46' });
+      Object.assign(b.style, { position: 'absolute', top: '-5px', right: '-5px', width: '14px', height: '14px', borderRadius: '9999px', background: '#fff', border: '2px solid #073C80' });
       b.title = '방문 예정';
       el.appendChild(b);
     }

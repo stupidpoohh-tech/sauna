@@ -1,8 +1,9 @@
 import { StrictMode, Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration } from 'react-router';
+import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
+import { HomePage } from '@/pages/HomePage';
 import { apiOrNull } from '@/lib/api';
 import { useAuth } from '@/stores/auth';
 import { AppShell } from '@/components/layout/AppShell';
@@ -77,7 +78,7 @@ const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { path: '/', element: <Navigate to="/explore" replace /> },
+          { path: '/', element: <HomePage /> },
           { path: '/explore', element: <ExplorePage /> },
           { path: '/explore/saunas/:saunaId', element: <PublicSaunaPage /> },
           { path: '/explore/saunas/:saunaId/compare', element: <ComparePage /> },

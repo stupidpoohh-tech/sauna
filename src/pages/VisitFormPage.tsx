@@ -225,7 +225,7 @@ export function VisitFormPage() {
               </Button>
             )}
             <Button type="submit" variant="primary" size="lg" className="flex-1" disabled={!choice || !dateValid || Boolean(amountErr) || (isFuture && Boolean(editing))} loading={save.isPending} data-testid="save-visit">
-              {editing ? '수정 저장' : isFuture ? '방문 예정으로 저장' : '저장'}
+              {editing ? '수정 완료' : isFuture ? '한탕 계획에 담기' : '한탕 완료'}
             </Button>
           </div>
         </div>
@@ -245,11 +245,11 @@ function AfterSave({ placeId, kind, onAnother }: { placeId: string; kind: 'visit
   }, [atlas, s, placeId]);
   const plan = s?.plans[0];
   return (
-    <div className="mx-auto flex max-w-md flex-col items-center px-6 pt-16 pb-10 text-center" data-testid="visit-saved">
+    <div className="visit-ticket mx-auto flex max-w-md flex-col items-center px-6 pt-16 pb-10 text-center" data-testid="visit-saved">
       <span className="grid size-12 place-items-center rounded-full bg-pine text-white">
         <Check className="size-6" />
       </span>
-      <h1 className="mt-4 text-[20px] font-semibold">{kind === 'planned' ? '방문 예정에 담았습니다' : '방문을 기록했습니다'}</h1>
+      <h1 className="mt-4 text-[20px] font-semibold">{kind === 'planned' ? '한탕 계획에 담았습니다' : '한탕 완료!'}</h1>
       {s && (
         <p className="mt-1 text-[14px] text-mute">
           {s.name}
@@ -270,7 +270,7 @@ function AfterSave({ placeId, kind, onAnother }: { placeId: string; kind: 'visit
           )}
           {s?.sauna && (
             <ButtonLink to={`/explore/saunas/${s.sauna.id}`} block>
-              공개 평면도 확인하기
+              공개 탕 도면 확인하기
             </ButtonLink>
           )}
         </div>

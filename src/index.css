@@ -127,3 +127,29 @@
 .bath-heading .bath-sprite { width: 104px; height: 84px; }
 .archive-welcome { display: flex; align-items: center; padding-left: 24px; }
 @media (max-width: 380px) { .brand-logo { width: 142px; } }
+
+@theme { --color-paper:#faf8f1; --color-line:#cad8e5; --color-danger:#b52b2e; }
+.pixel-art { display:inline-block; flex:none; background-image:url('/bath-atlas.webp');background-size:400% 300%;background-repeat:no-repeat;image-rendering:pixelated; }
+.home-sidebar { display:none; }
+.town-home { width:min(100%,1100px);margin:auto;padding:0 clamp(12px,3vw,36px) 32px;color:#073c80; }
+.town-head,.town-head nav,.town-search,.town-links a,.town-row {display:flex;align-items:center;}
+.town-head {justify-content:space-between;gap:14px;min-height:68px;}
+.town-head nav {gap:24px;} .town-head a {font-weight:700;padding-block:12px;}
+.town-hero {position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;padding:24px clamp(18px,5vw,64px);border:2px solid #104b87;border-radius:8px;background-color:#d9eff9;background-image:linear-gradient(#fff7 1px,transparent 1px),linear-gradient(90deg,#fff7 1px,transparent 1px);background-size:20px 20px;}
+.town-hero h1 {font-size:clamp(38px,6vw,74px);letter-spacing:-.08em;line-height:.99;font-weight:900;margin:10px 0 14px;}
+.town-hero p {font-weight:650;font-size:14px;}
+.town-scene {position:relative;align-self:stretch;display:flex;align-items:center;justify-content:center;width:40%;}
+.town-scene span:last-child {position:absolute;bottom:-8px;left:-12%;}
+.town-search {gap:10px;background:white;border:2px solid #0756ab;border-radius:6px;padding-left:13px;margin:14px 0;}
+.town-search input {flex:1;min-width:0;height:44px;} .town-search button {background:#0756ab;color:white;padding:12px 20px;font-weight:700;}
+.town-links,.town-columns {display:grid;gap:10px;} .town-links {grid-template-columns:repeat(6,1fr);margin:18px 0;}
+.town-links a {flex-direction:column;justify-content:center;background:#fff;border:1px solid #abc4db;border-bottom:3px solid #9fb7cb;border-radius:6px;font-size:14px;font-weight:750;padding:8px;}
+.town-columns {grid-template-columns:1fr 1fr;} .town-block,.collection-ticket,.member-pass,.visit-ticket {background:#fffcf3;border:1px solid #bdcbd2;border-radius:7px;}
+.town-block {padding:20px;margin:8px 0;} .town-block h2 {font-size:19px;font-weight:800;margin-bottom:12px;} .town-block p,.town-block a {font-size:14px;margin:6px 0;} .town-block a {display:inline-flex;align-items:center;min-height:44px;color:#0756ab;font-weight:650;}
+.town-block .town-row {display:flex;gap:10px;border-top:1px dashed #c8d4dc;}
+.collection-ticket {padding:9px;box-shadow:0 2px 0 #d9d9cd;} .collection-ticket>p:first-of-type {border-top:1px dashed #b9b89c;padding-top:9px;font-weight:800;}
+.specimen {display:grid;place-content:center;justify-items:center;aspect-ratio:1;background:#eaf1ed;border-radius:4px;} .specimen small {font-size:10px;color:#425361;}
+.member-pass {margin:20px 16px 0;border-left:8px solid #0756ab;background:#fff5d7;}
+.visit-ticket {margin-top:24px;border-top:6px solid #0756ab;} .visit-ticket h1 {color:#ae292a;}
+.atlas-marker[data-selected=true] {outline:3px solid #ed4037;}
+@media(max-width:700px){.town-head nav {display:none}.town-hero {padding:16px}.town-hero p {font-size:11px}.town-scene span:first-child {max-width:140px;max-height:140px}.town-scene span:last-child {max-width:64px;max-height:64px;bottom:0}.town-links{grid-template-columns:repeat(3,1fr);gap:6px}.town-columns{grid-template-columns:1fr}.town-links a {flex-direction:row;gap:3px;font-size:12px;padding:4px}.town-links .pixel-art{max-width:34px;max-height:34px}.town-block{margin:0 0 8px}.town-head .brand-logo{width:134px}.specimen .pixel-art{max-width:80px;max-height:80px}}

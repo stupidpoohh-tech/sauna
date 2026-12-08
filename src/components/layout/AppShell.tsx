@@ -15,17 +15,18 @@ export function Logo({ className }: { className?: string }) {
 }
 
 const MAIN_NAV = [
-  { to: '/explore', label: '탐색', icon: Compass },
-  { to: '/my/map', label: '나의 지도', icon: MapIcon },
-  { to: '/visits/new', label: '기록 추가', icon: Plus, primary: true },
-  { to: '/my/collection', label: '컬렉션', icon: LayoutGrid },
+  { to: '/', label: '홈', icon: House, end: true },
+  { to: '/explore', label: '전국한탕', icon: Compass },
+  { to: '/visits/new', label: '한탕 완료', icon: Plus, primary: true },
+  { to: '/my/collection', label: '한탕 도감', icon: LayoutGrid },
   { to: '/my', label: 'MY', icon: User, end: true },
 ];
 
 const MY_SUB = [
-  { to: '/my/calendar', label: '방문 캘린더', icon: CalendarDays },
-  { to: '/my/statistics', label: '방문 통계', icon: BarChart3 },
-  { to: '/my/plans', label: '나의 평면도', icon: SquareDashed },
+  { to: '/my/map', label: '나의 한탕 지도', icon: MapIcon },
+  { to: '/my/calendar', label: '한탕 일지', icon: CalendarDays },
+  { to: '/my/statistics', label: '한탕 결산', icon: BarChart3 },
+  { to: '/my/plans', label: '나의 탕 도면', icon: SquareDashed },
   { to: '/my/import', label: '데이터 가져오기', icon: Download },
   { to: '/my/settings', label: '설정', icon: Settings },
 ];
@@ -53,9 +54,9 @@ export function AppShell() {
   return (
     <div className="flex h-dvh flex-col lg:flex-row">
       {/* desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex">
+      <aside className={cn(location.pathname === '/' && 'home-sidebar', 'hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex')}>
         <div className="px-5 pt-6 pb-5">
-          <NavLink to="/explore" aria-label="한탕주의보 홈">
+          <NavLink to="/" aria-label="한탕주의보 홈">
             <Logo />
           </NavLink>
           <p className="mt-2 text-[12px] leading-relaxed text-mute">나의 사우나를 기록하고, 새로운 사우나를 발견하다.</p>
@@ -69,12 +70,12 @@ export function AppShell() {
               className={({ isActive }) =>
                 cn(
                   'flex h-10 items-center gap-3 rounded-md px-3 text-[14px]',
-                  n.primary ? 'my-2 bg-pine font-medium text-white hover:bg-pine-deep' : isActive || (n.to === '/my' && myActive && location.pathname === '/my') ? 'bg-pine-soft font-medium text-pine-deep' : 'text-ink hover:bg-ink/5',
+                  n.primary ? 'my-2 bg-danger font-medium text-white hover:bg-pine-deep' : isActive || (n.to === '/my' && myActive && location.pathname === '/my') ? 'bg-pine-soft font-medium text-pine-deep' : 'text-ink hover:bg-ink/5',
                 )
               }
             >
               <n.icon className="size-[18px]" strokeWidth={1.75} />
-              {n.primary ? '방문 기록 추가' : n.label}
+              {n.primary ? '한탕 완료' : n.label}
             </NavLink>
           ))}
           <div className="mt-4 border-t border-line pt-3">
@@ -121,7 +122,7 @@ export function AppShell() {
                 }}
               >
                 {n.primary ? (
-                  <span className="grid size-11 place-items-center rounded-full bg-pine text-white shadow-float">
+                  <span className="grid size-11 place-items-center rounded-full bg-danger text-white shadow-float">
                     <n.icon className="size-6" strokeWidth={2} />
                   </span>
                 ) : (

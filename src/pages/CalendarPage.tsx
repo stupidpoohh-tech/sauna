@@ -56,7 +56,7 @@ export function CalendarPage() {
 
   return (
     <div className="mx-auto max-w-5xl pb-10">
-      <PageHeader eyebrow="Calendar" title="방문 캘린더" />
+      <PageHeader eyebrow="Calendar" title="한탕 일지" />
       <div className="lg:grid lg:grid-cols-[1fr_300px] lg:gap-8 lg:px-8">
         <section className="px-5 lg:px-0">
           <div className="mb-3 flex items-center justify-between">

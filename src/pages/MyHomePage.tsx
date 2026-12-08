@@ -13,10 +13,11 @@ import { categoryLabel } from '@/components/SaunaBits';
 import { ButtonLink, ErrorState, LoadingBlock, PageHeader, Stat } from '@/components/ui';
 
 const LINKS = [
-  { to: '/my/calendar', label: '방문 캘린더', icon: CalendarDays },
-  { to: '/my/statistics', label: '방문 통계', icon: BarChart3 },
+  { to: '/my/map', label: '나의 한탕 지도', icon: Heart },
+  { to: '/my/calendar', label: '한탕 일지', icon: CalendarDays },
+  { to: '/my/statistics', label: '한탕 결산', icon: BarChart3 },
   { to: '/my/wishlist', label: '방문 예정', icon: Heart },
-  { to: '/my/plans', label: '나의 평면도', icon: SquareDashed },
+  { to: '/my/plans', label: '나의 탕 도면', icon: SquareDashed },
   { to: '/my/import', label: '데이터 가져오기', icon: Download },
   { to: '/my/settings', label: '설정', icon: Settings },
 ];
@@ -42,7 +43,8 @@ export function MyHomePage() {
 
   return (
     <div className="mx-auto max-w-3xl pb-12">
-      <div className="archive-welcome"><BathSprite name="resting" size={88} /><PageHeader eyebrow="My Atlas" title={profile.data?.display_name ? `${profile.data.display_name}님의 아틀라스` : '나의 아틀라스'} /></div>
+      <div className="archive-welcome member-pass"><BathSprite name="resting" size={88} /><PageHeader eyebrow="정식 한탕주의자 · 회원증" title={profile.data?.display_name ? `${profile.data.display_name}님의 회원증` : '나의 회원증'} /></div>
+      <p className="px-5 py-3 text-sm text-mute">첫 방문 {stats.firstVisit ?? '기록 전'} · 탕 도면 {atlas.data.plans.length}장</p>
       <div className="grid grid-cols-3 gap-4 px-5 lg:px-8" data-testid="my-summary">
         <Stat label="총 방문" value={stats.totalVisits} testId="my-total-visits" />
         <Stat label="방문한 장소" value={stats.totalPlaces} testId="my-total-places" />

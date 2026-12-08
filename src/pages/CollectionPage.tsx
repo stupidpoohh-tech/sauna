@@ -1,3 +1,4 @@
+import { BathSprite } from '@/components/BathSprite';
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,10 +20,10 @@ import { cn } from '@/lib/cn';
 
 type Tab = 'visited' | 'wishlist' | 'favorite' | 'plans';
 const TABS: { value: Tab; label: string; path: string }[] = [
-  { value: 'visited', label: '방문한 사우나', path: '/my/collection' },
+  { value: 'visited', label: '방문한 탕', path: '/my/collection' },
   { value: 'wishlist', label: '방문 예정', path: '/my/wishlist' },
   { value: 'favorite', label: '즐겨찾기', path: '/my/collection?tab=favorite' },
-  { value: 'plans', label: '나의 평면도', path: '/my/plans' },
+  { value: 'plans', label: '나의 탕 도면', path: '/my/plans' },
 ];
 
 export function CollectionPage({ initialTab }: { initialTab?: Tab }) {
@@ -40,7 +41,7 @@ export function CollectionPage({ initialTab }: { initialTab?: Tab }) {
 
   return (
     <div className="mx-auto max-w-6xl pb-10">
-      <PageHeader eyebrow="Collection" title="사우나 컬렉션" />
+      <PageHeader eyebrow="목욕탕 수집 기록" title="한탕 도감" />
       <div className="grid grid-cols-3 gap-4 px-5 lg:px-8" data-testid="collection-summary">
         <Stat label="전체 컬렉션" value={atlas.summaries.length} />
         <Stat label="방문한 장소" value={visited.length} />
@@ -102,7 +103,7 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
     return mode === 'favorite' ? (
       <EmptyState title="즐겨찾기한 장소가 없습니다" body="장소 상세 화면에서 별 아이콘을 눌러 추가할 수 있습니다." />
     ) : (
-      <EmptyState title="컬렉션이 비어 있습니다" body="방문을 기록하면 처음 방문한 순서대로 번호가 붙어 도감처럼 쌓입니다." action={<ButtonLink to="/visits/new" variant="primary">방문 기록하기</ButtonLink>} />
+      <EmptyState icon={<BathSprite name="bucket" />} title="첫 번째 탕을 수집해 보세요." body="방문을 기록하면 처음 방문한 순서대로 번호가 붙어 도감처럼 쌓입니다." action={<ButtonLink to="/visits/new" variant="primary">방문 기록하기</ButtonLink>} />
     );
 
   return (
@@ -157,10 +158,10 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
 function CollectionCard({ s }: { s: PlaceSummary }) {
   return (
     <li>
-      <Link to={`/my/saunas/${s.place.id}`} className="group block" data-testid="collection-card">
+      <Link to={`/my/saunas/${s.place.id}`} className="collection-ticket group block" data-testid="collection-card">
         <div className="relative">
-          <PlanThumb plan={s.plans[0]?.canvas_data} category={s.category} className="aspect-[4/5] overflow-hidden rounded-md border border-line group-hover:border-line-strong" title={`${s.name} 평면도`} />
-          <span className="absolute top-2 left-2 rounded-sm bg-surface/90 px-1.5 py-0.5 text-[11px] text-mute num">{s.collectionNumber ? `No.${String(s.collectionNumber).padStart(3, '0')}` : s.wishlist ? '예정' : '—'}</span>
+          {s.plans[0]?.canvas_data.objects.length ? <PlanThumb plan={s.plans[0].canvas_data} className="aspect-square overflow-hidden rounded-md border border-line" title={s.name + ' 탕 도면'} /> : <div className="specimen"><BathSprite name={categoryLabel(s.category) === '온천' ? 'onsen' : 'bathhouse'} size={100}/><small>도면 미등록</small></div>}
+          <span className="absolute top-2 left-2 rounded-sm bg-[#f6cc57] px-1.5 py-0.5 text-[11px] text-mute num">{s.collectionNumber ? `No.${String(s.collectionNumber).padStart(3, '0')}` : s.wishlist ? '예정' : '—'}</span>
           {s.isFavorite && <Star className="absolute top-2 right-2 size-4 fill-wood text-wood" />}
         </div>
         <p className="mt-2 truncate text-[14px] font-medium">{s.name}</p>
@@ -192,7 +193,7 @@ function WishlistTab() {
         </Button>
       </div>
       {items.length === 0 ? (
-        <EmptyState title="방문 예정인 장소가 없습니다" body="가 보고 싶은 사우나를 담아 두세요. 방문 예정은 방문 횟수에 포함되지 않습니다." />
+        <EmptyState title="다음 한탕을 찾아 떠나볼까요?" body="가 보고 싶은 사우나를 담아 두세요. 방문 예정은 방문 횟수에 포함되지 않습니다." />
       ) : (
         <ul className="divide-y divide-line" data-testid="wishlist">
           {items.map((w) => {
@@ -377,7 +378,7 @@ function PlansTab() {
     <>
       <div className="mb-4 flex justify-end">
         <ButtonLink to="/editor/new" variant="primary" size="sm">
-          <Plus className="size-4" /> 새 평면도
+          <Plus className="size-4" /> 탕 설계소 · 새 도면
         </ButtonLink>
       </div>
       {plans.length === 0 ? (
@@ -404,7 +405,7 @@ function PlansTab() {
       )}
       {orphanPubs.length > 0 && (
         <div className="mt-10">
-          <p className="mb-2 text-[14px] font-semibold">원본을 삭제한 공개 평면도</p>
+          <p className="mb-2 text-[14px] font-semibold">원본을 삭제한 공개 탕 도면</p>
           <ul className="divide-y divide-line">
             {orphanPubs.map((p) => (
               <li key={p.id} className="flex items-center justify-between py-2.5 text-[14px]">

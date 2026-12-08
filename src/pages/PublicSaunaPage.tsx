@@ -69,7 +69,7 @@ function SaunaDetail({ s }: { s: SaunaDirectoryRow }) {
         <p className="mt-1 text-[14px] text-mute">{s.address ?? saunaRegion(s)}</p>
         <div className="mt-2 flex items-center gap-4 text-[13px]">
           <RatingDisplay value={s.avg_rating} count={s.review_count} />
-          <span className="num text-mute">공개 평면도 {s.public_plan_count}</span>
+          <span className="num text-mute">공개 탕 도면 {s.public_plan_count}</span>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <Button variant="primary" onClick={() => needLogin(`/visits/new?sauna=${s.id}`)}>
