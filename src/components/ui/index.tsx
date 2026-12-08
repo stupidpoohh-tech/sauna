@@ -188,7 +188,8 @@ export function RatingInput({ value, onChange, label = '만족도' }: { value: n
   );
 }
 
-export function RatingDisplay({ value, count, className }: { value: number | null | undefined; count?: number; className?: string }) {
+export function RatingDisplay({ value, count, className, compact=false }: { value: number | null | undefined; count?: number; className?: string; compact?: boolean }) {
+  if (compact) return value == null ? null : <span role="img" aria-label={`5점 만점에 ${value}점`} className={cn('inline-flex shrink-0 items-center gap-0.5',className)}>{[1,2,3,4,5].map(n=><TangMark key={n} filled={n<=Math.round(value)} size={14}/>)}</span>;
   if (value == null) return <span className={cn('text-mute', className)}>평가 없음</span>;
   return (
     <span className={cn('inline-flex items-center gap-1 num', className)}>
