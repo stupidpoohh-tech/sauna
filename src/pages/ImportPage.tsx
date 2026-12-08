@@ -72,7 +72,7 @@ export function ImportPage() {
         <PageHeader eyebrow="Import" title="가져오기 결과" className="px-0 lg:px-0" />
         <div className="grid grid-cols-3 gap-4" data-testid="import-result" data-status={result.status}>
           <Stat label="추가된 방문" value={result.visits ?? 0} />
-          <Stat label="추가된 방문 예정" value={result.planned ?? 0} />
+          <Stat label="추가된 한탕 계획" value={result.planned ?? 0} />
           <Stat label="새 장소" value={result.places ?? 0} />
         </div>
         {(result.skipped ?? 0) > 0 && <p className="mt-3 text-[13px] text-mute">이미 있던 기록 {result.skipped}건은 건너뛰었습니다.</p>}
@@ -127,7 +127,7 @@ export function ImportPage() {
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>한 줄에 장소 하나: 장소 이름 뒤에 방문 날짜를 공백으로 구분해 적습니다.</li>
             <li>날짜는 YYMMDD(260117 → 2026-01-17), YYYYMMDD, YYYY-MM-DD, YYYY.MM.DD를 인식합니다.</li>
-            <li>오늘 이후 날짜는 방문 예정으로 등록되며 방문 횟수에 포함되지 않습니다.</li>
+            <li>오늘 이후 날짜는 한탕 계획으로 등록되며 방문 횟수에 포함되지 않습니다.</li>
             <li>날짜 없이 이름만 적으면 방문 0회인 장소로 추가됩니다.</li>
             <li>CSV는 name(장소명), date(방문일), status(completed/planned), rating, amount, memo 열을 인식합니다.</li>
           </ul>
@@ -140,7 +140,7 @@ export function ImportPage() {
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Stat label="장소" value={analysis.placeCount} testId="preview-places" />
             <Stat label="방문 기록" value={analysis.visitCount} testId="preview-visits" />
-            <Stat label="방문 예정" value={analysis.plannedCount} testId="preview-planned" />
+            <Stat label="한탕 계획" value={analysis.plannedCount} testId="preview-planned" />
             <Stat label="방문한 장소" value={parsed.places.filter((p) => p.visits.length > 0).length} testId="preview-visited-places" />
           </div>
           {Object.keys(analysis.yearCounts).length > 0 && (

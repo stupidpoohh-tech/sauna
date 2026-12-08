@@ -164,7 +164,7 @@ await scenario('운영자 기록 가져오기 — 미리보기와 결과 수치'
   await page.waitForSelector('[data-testid="import-preview"]');
   check('미리보기 장소 수', await statValue('preview-places'), '20');
   check('미리보기 완료 방문', await statValue('preview-visits'), '47');
-  check('미리보기 방문 예정', await statValue('preview-planned'), '1');
+  check('미리보기 한탕 계획', await statValue('preview-planned'), '1');
   check('미리보기 방문한 장소', await statValue('preview-visited-places'), '19');
   check('연도별', await text('[data-testid="preview-years"]'), '2025년 4회 · 2026년 43회');
   await shot('import-preview-390');
@@ -191,7 +191,7 @@ await scenario('같은 내용 재가져오기 — 중복 없음', async () => {
   check('예정 수 유지', d.wishlists.length, 1);
 });
 
-await scenario('통계·컬렉션·캘린더·방문 예정 수치', async () => {
+await scenario('통계·컬렉션·캘린더·한탕 계획 수치', async () => {
   await go('/my/statistics');
   await page.waitForSelector('[data-testid="stats-summary"]');
   check('총 방문', await statValue('stat-total-visits'), '47');
@@ -220,7 +220,7 @@ await scenario('통계·컬렉션·캘린더·방문 예정 수치', async () =>
   checkTrue('리코브 2026.12.13 예정', wl.includes('리코브') && wl.includes('2026.12.13'), wl);
 
   await go('/my/calendar?m=2026-12');
-  check('12/13 방문 예정 표시', await page.getAttribute('[data-testid="day-2026-12-13"]', 'data-planned'), '1');
+  check('12/13 한탕 계획 표시', await page.getAttribute('[data-testid="day-2026-12-13"]', 'data-planned'), '1');
   check('12/13 방문 횟수 0', await page.getAttribute('[data-testid="day-2026-12-13"]', 'data-visits'), '0');
   await shot('calendar-390');
 });
@@ -256,7 +256,7 @@ await scenario('방문 추가와 삭제 — 통계 즉시 반영, 미래 날짜�
   await page.waitForTimeout(500);
   const d2 = await db();
   check('미래 날짜는 방문으로 저장되지 않음', d2.visits.length, 47);
-  checkTrue('미래 날짜는 방문 예정으로 저장', d2.wishlists.some((w) => w.planned_date === '2026-12-20'), d2.wishlists.map((w) => w.planned_date));
+  checkTrue('미래 날짜는 한탕 계획으로 저장', d2.wishlists.some((w) => w.planned_date === '2026-12-20'), d2.wishlists.map((w) => w.planned_date));
 });
 
 // ── 3. 평면도 에디터 ────────────────────────────────────────────────────────

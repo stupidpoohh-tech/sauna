@@ -78,7 +78,7 @@ export function SettingsPage() {
   const signOut = async () => {
     await api.signOut();
     qc.clear();
-    navigate('/explore');
+    navigate('/');
   };
 
   const deleteAccount = async () => {
@@ -87,7 +87,7 @@ export function SettingsPage() {
       await api.deleteAccount();
       qc.clear();
       toast.show('계정과 개인 기록을 삭제했습니다.');
-      navigate('/explore');
+      navigate('/');
     } catch (e) {
       toast.error(e);
     } finally {
@@ -118,7 +118,7 @@ export function SettingsPage() {
 
       <section className="border-b border-line py-6">
         <h2 className="mb-1 text-[15px] font-semibold">데이터</h2>
-        <p className="mb-3 text-[13px] text-mute">방문 기록, 방문 예정, 평면도를 파일로 받거나 다른 기록을 가져올 수 있습니다.</p>
+        <p className="mb-3 text-[13px] text-mute">방문 기록, 한탕 계획, 평면도를 파일로 받거나 다른 기록을 가져올 수 있습니다.</p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={exportJson} disabled={!atlas}>
             <Download className="size-4" /> 전체 내보내기 (JSON)
@@ -138,7 +138,7 @@ export function SettingsPage() {
       <section className="border-b border-line py-6">
         <h2 className="mb-1 text-[15px] font-semibold">개인정보</h2>
         <ul className="list-disc space-y-1 pl-5 text-[13px] text-mute">
-          <li>방문 기록, 메모, 금액, 만족도, 방문 예정은 나만 볼 수 있습니다.</li>
+          <li>방문 기록, 메모, 금액, 만족도, 한탕 계획은 나만 볼 수 있습니다.</li>
           <li>평면도는 직접 ‘공개’한 경우에만 공개 스냅샷이 만들어지며, 개인 메모와 만족도는 포함되지 않습니다.</li>
           <li>사진은 업로드하거나 저장하지 않습니다.</li>
         </ul>
@@ -165,7 +165,7 @@ export function SettingsPage() {
         title={config.mode === 'local' ? '체험 데이터를 모두 삭제할까요?' : '계정을 삭제할까요?'}
         body={
           <div className="space-y-3">
-            <p>방문 기록, 방문 예정, 평면도, 리뷰가 모두 삭제되며 되돌릴 수 없습니다. 공개한 평면도도 함께 내려갑니다. 필요하면 먼저 내보내기로 보관하세요.</p>
+            <p>방문 기록, 한탕 계획, 평면도, 리뷰가 모두 삭제되며 되돌릴 수 없습니다. 공개한 평면도도 함께 내려갑니다. 필요하면 먼저 내보내기로 보관하세요.</p>
             <Field label="확인을 위해 ‘삭제’를 입력하세요" htmlFor="del-confirm">
               <Input id="del-confirm" value={deleteText} onChange={(e) => setDeleteText(e.target.value)} />
             </Field>

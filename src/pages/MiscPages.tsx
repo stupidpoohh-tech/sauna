@@ -2,7 +2,7 @@ import { ButtonLink, EmptyState } from '@/components/ui';
 import { Logo } from '@/components/layout/AppShell';
 
 export function NotFoundPage() {
-  return <EmptyState className="py-24" title="페이지를 찾을 수 없습니다" body="주소가 바뀌었거나 삭제된 페이지입니다." action={<ButtonLink to="/explore">탐색으로 가기</ButtonLink>} />;
+  return <EmptyState className="py-24" title="페이지를 찾을 수 없습니다" body="주소가 바뀌었거나 삭제된 페이지입니다." action={<ButtonLink to="/">홈으로 가기</ButtonLink>} />;
 }
 
 /** Shown when Supabase isn't configured and local mode is disabled. */

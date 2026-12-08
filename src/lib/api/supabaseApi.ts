@@ -1,7 +1,8 @@
 import { createClient, type PostgrestError, type SupabaseClient } from '@supabase/supabase-js';
 import { config } from '../config';
 import { normalizePlan } from '../floorplan/migrate';
-import type { FloorPlan, Publication, Report, Review, Sauna, SaunaDirectoryRow, Suggestion, UserPlace, Visit, Wishlist } from '../types';
+import type { FloorPlan, Publication, Report, Sauna, SaunaDirectoryRow, Suggestion, UserPlace, Visit, Wishlist } from '../types';
+import { DEFAULT_PRIVACY, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
@@ -11,10 +12,15 @@ function toApiError(e: PostgrestError | { message: string; code?: string; status
   if (/fetch|network|Failed to fetch|NetworkError/i.test(msg)) return new ApiError('네트워크에 연결할 수 없습니다.', 'network');
   if (code === 'PGRST301' || /JWT|jwt expired|not authenticated/i.test(msg)) return new ApiError('로그인이 만료되었습니다. 다시 로그인해 주세요.', 'auth');
   if (code === '42501' || /permission denied|row-level security/i.test(msg)) return new ApiError('이 작업을 수행할 권한이 없습니다.', 'forbidden');
+  if (/completed visit required/.test(msg)) return new ApiError('방문 완료 기록이 있는 목욕탕만 평가할 수 있습니다. 먼저 한탕 완료를 기록해 주세요.', 'validation');
+  if (/profiles_username_key/.test(msg)) return new ApiError('이미 사용 중인 아이디입니다.', 'conflict');
   if (code === '23505') return new ApiError('이미 등록된 항목입니다.', 'conflict');
   if (code === '23514' || code === '22023' || code === '22P02') {
-    if (/future visit/.test(msg)) return new ApiError('미래 날짜는 방문 예정으로 등록해 주세요.', 'validation');
+    if (/future visit/.test(msg)) return new ApiError('미래 날짜는 한탕 계획으로 등록해 주세요.', 'validation');
     if (/saunas_location_in_korea/.test(msg)) return new ApiError('좌표가 대한민국 범위를 벗어났습니다. 지도에서 위치를 다시 확인해 주세요.', 'validation');
+    if (/review too long/.test(msg)) return new ApiError('한줄평은 150자 이내로 작성해 주세요.', 'validation');
+    if (/profiles_username_format/.test(msg)) return new ApiError('아이디는 영문 소문자·숫자·밑줄(_) 3~20자로 정해 주세요.', 'validation');
+    if (/profiles_bio_len/.test(msg)) return new ApiError('자기소개는 80자 이내로 작성해 주세요.', 'validation');
     if (/location must be confirmed/.test(msg)) return new ApiError('장소 위치를 먼저 확정해야 공개할 수 있습니다.', 'validation');
     return new ApiError('입력값을 확인해 주세요.', 'validation');
   }
@@ -99,13 +105,39 @@ export class SupabaseApi implements AtlasApi {
   }
 
   async getMyProfile() {
-    const id = await this.uid();
-    return must(await this.sb.from('profiles').select('id, display_name').eq('id', id).maybeSingle());
+    await this.uid();
+    const rows = must(await this.sb.rpc('get_my_profile')) as MyProfile[];
+    return rows[0] ?? null;
   }
 
   async updateDisplayName(name: string) {
+    await this.updateMyProfile({ display_name: name });
+  }
+
+  async updateMyProfile(patch: ProfilePatch) {
     const id = await this.uid();
-    must(await this.sb.from('profiles').update({ display_name: name }).eq('id', id));
+    must(await this.sb.from('profiles').update(patch).eq('id', id));
+  }
+
+  async getPrivacy(): Promise<PrivacySettings> {
+    const id = await this.uid();
+    const row = must(await this.sb.from('profile_privacy_settings').select('*').eq('user_id', id).maybeSingle()) as PrivacySettings | null;
+    const out = { ...DEFAULT_PRIVACY };
+    for (const k of Object.keys(out) as (keyof PrivacySettings)[]) if (row && typeof row[k] === 'boolean') out[k] = row[k];
+    return out;
+  }
+
+  async updatePrivacy(patch: Partial<PrivacySettings>) {
+    const id = await this.uid();
+    // upsert는 user_id까지 UPDATE하려 해 열 권한에 막히므로 갱신 후 없으면 생성합니다.
+    const rows = must(await this.sb.from('profile_privacy_settings').update(patch).eq('user_id', id).select('user_id')) as unknown[];
+    if (rows.length) return;
+    const { error } = await this.sb.from('profile_privacy_settings').insert({ user_id: id, ...patch });
+    if (error?.code === '23505') {
+      must(await this.sb.from('profile_privacy_settings').update(patch).eq('user_id', id));
+      return;
+    }
+    if (error) throw toApiError(error);
   }
 
   async deleteAccount() {
@@ -114,7 +146,7 @@ export class SupabaseApi implements AtlasApi {
   }
 
   // ── directory ───────────────────────────────────────────────────────────
-  async listSaunas(q: { query?: string; category?: string | null; limit?: number; order?: "recent" }) {
+  async listSaunas(q: Parameters<AtlasApi['listSaunas']>[0]) {
     let req = this.sb.from('sauna_directory').select('*').eq('visibility', 'public');
     if (q.category) req = req.eq('category', q.category);
     const text = q.query?.trim();
@@ -123,7 +155,10 @@ export class SupabaseApi implements AtlasApi {
       const safe = text.replace(/[%*,()\\.:"]/g, ' ').trim();
       req = req.or(`normalized_name.ilike.*${norm || safe}*,address.ilike.*${safe}*,parcel_address.ilike.*${safe}*,region.ilike.*${safe}*`);
     }
-    return must(await req.order(q.order==='recent'?'created_at':'name',{ascending:q.order!=='recent'}).limit(q.limit ?? 500)) as SaunaDirectoryRow[];
+    if (q.order === 'recent') req = req.order('created_at', { ascending: false });
+    else if (q.order === 'rating') req = req.order('avg_rating', { ascending: false, nullsFirst: false }).order('review_count', { ascending: false });
+    else if (q.order === 'reviews') req = req.order('review_count', { ascending: false }).order('public_review_count', { ascending: false });
+    return must(await req.order('name').limit(q.limit ?? 500)) as SaunaDirectoryRow[];
   }
 
   async getSauna(id: string) {
@@ -202,21 +237,59 @@ export class SupabaseApi implements AtlasApi {
   }
 
   // ── reviews / reports ───────────────────────────────────────────────────
-  async listReviews(saunaId: string) {
-    return must(
-      await this.sb.from('reviews').select('*, author:profiles(display_name)').eq('sauna_id', saunaId).eq('status', 'published').order('created_at', { ascending: false }),
-    ) as Review[];
+  async listSaunaReviews(saunaId: string, sort: ReviewSort, offset: number, limit = 5) {
+    const rows = must(await this.sb.rpc('sauna_reviews', { p_sauna: saunaId, p_sort: sort, p_limit: limit, p_offset: offset })) as (PublicReview & { total_count: number })[];
+    return { items: rows, total: Number(rows[0]?.total_count ?? 0) };
   }
 
-  async upsertReview(saunaId: string, rating: number, content: string | null) {
+  async getMyReview(saunaId: string) {
     const uid = await this.uid();
-    const existing = must(await this.sb.from('reviews').select('id').eq('sauna_id', saunaId).eq('user_id', uid).maybeSingle()) as { id: string } | null;
-    if (existing) must(await this.sb.from('reviews').update({ rating, content }).eq('id', existing.id));
-    else must(await this.sb.from('reviews').insert({ sauna_id: saunaId, user_id: uid, rating, content }));
+    return must(await this.sb.from('reviews').select('*').eq('sauna_id', saunaId).eq('user_id', uid).maybeSingle()) as MyReview | null;
+  }
+
+  async listMyReviews() {
+    const uid = await this.uid();
+    return must(await this.sb.from('reviews').select('*, sauna:saunas(id, name, category)').eq('user_id', uid).order('updated_at', { ascending: false })) as MyReview[];
+  }
+
+  async saveMyReview(saunaId: string, input: ReviewInput) {
+    const uid = await this.uid();
+    const body = { content: input.content?.trim() || null, is_rating_public: input.is_rating_public, is_review_public: input.is_review_public };
+    const existing = await this.getMyReview(saunaId);
+    if (existing) return must(await this.sb.from('reviews').update(body).eq('id', existing.id).select('*').single()) as MyReview;
+    const { data, error } = await this.sb.from('reviews').insert({ sauna_id: saunaId, user_id: uid, ...body }).select('*').single();
+    if (error?.code === '23505') return must(await this.sb.from('reviews').update(body).eq('sauna_id', saunaId).eq('user_id', uid).select('*').single()) as MyReview;
+    if (error) throw toApiError(error);
+    return data as MyReview;
   }
 
   async deleteReview(id: string) {
     must(await this.sb.from('reviews').delete().eq('id', id));
+  }
+
+  // ── public profiles ─────────────────────────────────────────────────────
+  async getPublicProfile(username: string, preview = false) {
+    const rows = must(await this.sb.rpc('public_profile', { p_username: username, p_preview: preview })) as PublicProfile[];
+    return rows[0] ?? null;
+  }
+
+  async listProfilePlaces(username: string, preview = false) {
+    return must(await this.sb.rpc('public_profile_places', { p_username: username, p_preview: preview })) as ProfilePlace[];
+  }
+
+  async listProfileReviews(username: string, offset: number, preview = false) {
+    const rows = must(await this.sb.rpc('public_profile_reviews', { p_username: username, p_preview: preview, p_limit: 20, p_offset: offset })) as (ProfileReview & { total_count: number })[];
+    return { items: rows, total: Number(rows[0]?.total_count ?? 0) };
+  }
+
+  async listProfilePlans(username: string, preview = false) {
+    const rows = must(await this.sb.rpc('public_profile_plans', { p_username: username, p_preview: preview })) as ProfilePlan[];
+    return rows.map((p) => ({ ...p, public_canvas_data: normalizePlan(p.public_canvas_data) }));
+  }
+
+  async searchProfiles(query: string, offset: number) {
+    const rows = must(await this.sb.rpc('search_profiles', { p_query: query, p_limit: 20, p_offset: offset })) as (ProfileSearchRow & { total_count: number })[];
+    return { items: rows, total: Number(rows[0]?.total_count ?? 0) };
   }
 
   async report(target: string, targetId: string, reason: string, detail: string | null) {
@@ -295,7 +368,7 @@ export class SupabaseApi implements AtlasApi {
   async createWishlist(input: Parameters<AtlasApi['createWishlist']>[0]) {
     const user_id = await this.uid();
     const { data, error } = await this.sb.from('wishlists').insert({ ...input, user_id }).select('*').single();
-    if (error?.code === '23505') throw new ApiError('이미 방문 예정에 있는 장소입니다.', 'conflict');
+    if (error?.code === '23505') throw new ApiError('이미 한탕 계획에 있는 장소입니다.', 'conflict');
     if (error) throw toApiError(error);
     return data as Wishlist;
   }
@@ -376,6 +449,10 @@ export class SupabaseApi implements AtlasApi {
     return must(
       await this.sb.from('sauna_suggestions').select('*, sauna:saunas(id, name)').eq('status', 'open').order('created_at', { ascending: false }),
     ) as Suggestion[];
+  }
+
+  async adminReportTarget(type: 'profile' | 'review', id: string) {
+    return must(await this.sb.rpc('admin_report_target', { p_type: type, p_id: id })) as Record<string, unknown> | null;
   }
 
   async resolveSuggestion(id: string, accept: boolean) {

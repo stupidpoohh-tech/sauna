@@ -1,8 +1,9 @@
 import { StrictMode, Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Outlet, RouterProvider, ScrollRestoration } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
+import './social.css';
 import { HomePage } from '@/pages/HomePage';
 import { apiOrNull } from '@/lib/api';
 import { useAuth } from '@/stores/auth';
@@ -11,7 +12,8 @@ import { RequireAuth } from '@/components/layout/RequireAuth';
 import { Toaster } from '@/components/layout/Toaster';
 import { LoadingBlock } from '@/components/ui';
 import { LoginPage, SignupPage } from '@/pages/AuthPages';
-import { ExplorePage } from '@/pages/ExplorePage';
+import { ProfilePage } from '@/pages/ProfilePage';
+import { MyReviewsPage, PrivacyPage, ProfileEditPage } from '@/pages/ProfileSettingsPages';
 import { PublicSaunaPage } from '@/pages/PublicSaunaPage';
 import { ComparePage, PublicationPage } from '@/pages/PublicationPage';
 import { NewSaunaPage } from '@/pages/NewSaunaPage';
@@ -43,13 +45,21 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!apiOrNull) return;
     let alive = true;
+    let lastId: string | null | undefined;
     apiOrNull
       .getUser()
-      .then((u) => alive && set(u))
+      .then((u) => {
+        if (!alive) return;
+        if (lastId === undefined) lastId = u?.id ?? null;
+        set(u);
+      })
       .catch(() => alive && set(null));
     const off = apiOrNull.onAuthChange((u) => {
+      const id = u?.id ?? null;
+      // 계정이 바뀌거나 로그아웃하면 이전 사용자의 캐시(개인·공개 미리보기 포함)를 모두 비웁니다.
+      if (lastId !== undefined && lastId !== id) queryClient.clear();
+      lastId = id;
       set(u);
-      if (!u) queryClient.removeQueries({ queryKey: ['my'] });
     });
     return () => {
       alive = false;
@@ -57,6 +67,12 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
     };
   }, [set]);
   return <>{children}</>;
+}
+
+/** 전국한탕(/explore)은 홈으로 통합되었습니다. 기존 링크의 검색 조건은 그대로 넘깁니다. */
+function ExploreRedirect() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: '/', search }} replace />;
 }
 
 const lazyPage = (node: ReactNode) => <Suspense fallback={<LoadingBlock className="h-full" />}>{node}</Suspense>;
@@ -81,7 +97,8 @@ const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <HomePage /> },
-          { path: '/explore', element: <ExplorePage /> },
+          { path: '/explore', element: <ExploreRedirect /> },
+          { path: '/users/:username', element: <ProfilePage /> },
           { path: '/explore/saunas/:saunaId', element: <PublicSaunaPage /> },
           { path: '/explore/saunas/:saunaId/compare', element: <ComparePage /> },
           { path: '/explore/plans/:publicationId', element: <PublicationPage /> },
@@ -96,6 +113,9 @@ const router = createBrowserRouter([
           { path: '/my/calendar', element: auth(<CalendarPage />) },
           { path: '/my/statistics', element: auth(lazyPage(<StatisticsPage />)) },
           { path: '/my/settings', element: auth(<SettingsPage />) },
+          { path: '/my/profile', element: auth(<ProfileEditPage />) },
+          { path: '/my/privacy', element: auth(<PrivacyPage />) },
+          { path: '/my/reviews', element: auth(<MyReviewsPage />) },
           { path: '/my/import', element: auth(<ImportPage />) },
           { path: '/my/locations', element: auth(<LocatePlacesPage />) },
           { path: '/visits/new', element: auth(<VisitFormPage />) },

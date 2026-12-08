@@ -81,11 +81,15 @@ describe.skipIf(!available)('database: RLS and RPC', () => {
   let placeA = '';
   let planA = '';
   let pubA = '';
+  const social = { sauna: '', placeA: '', visitA: '', reviewA: '' };
 
   it('creates profiles automatically without auth info', async () => {
-    const rows = await as(null, `select * from public.profiles where id = $1`, [A]);
+    const rows = await as(null, `select id, display_name, avatar_key from public.profiles where id = $1`, [A]);
     expect(rows[0].display_name).toBe('에이');
-    expect(Object.keys(rows[0])).not.toContain('email');
+    expect(rows[0].avatar_key).toBe('mascot');
+    // 아이디·자기소개 등은 열 권한으로 막혀 있음(공개 설정 검사 함수로만 조회)
+    await expectDenied(as(null, `select * from public.profiles where id = $1`, [A]));
+    await expectDenied(as(B, `select username, bio from public.profiles where id = $1`, [A]));
   });
 
   it('anon cannot write saunas; authenticated can register with own created_by', async () => {
@@ -314,14 +318,149 @@ describe.skipIf(!available)('database: RLS and RPC', () => {
     await expectDenied(as(B, `select public.link_place_to_sauna($1, $2)`, [placeA, saunaId]));
   });
 
-  it('reviews: public read, one per user, owner cannot un-hide', async () => {
-    const r = await as(B, `insert into public.reviews (sauna_id, rating, content) values ($1, 5, '좋아요') returning id`, [saunaId]);
-    await expectDenied(as(B, `insert into public.reviews (sauna_id, rating) values ($1, 4)`, [saunaId]));
-    expect(await as(null, `select * from public.reviews`)).toHaveLength(1);
-    await expectDenied(as(B, `update public.reviews set status = 'hidden' where id = $1`, [r[0].id]));
-    const dir = await as(null, `select review_count, avg_rating from public.sauna_directory where id = $1`, [saunaId]);
-    expect(dir[0].review_count).toBe(1);
-    expect(dir[0].avg_rating).toBe(5);
+  it('social: place reviews require a completed visit; ratings follow the personal place rating', async () => {
+    const s2 = await as(A, `insert into public.saunas (name, category, address, latitude, longitude, location_status) values ('소셜탕', 'bathhouse', '부산광역시 중구 1', 35.1, 129.03, 'confirmed') returning id`);
+    social.sauna = s2[0].id;
+    const pa = await as(A, `insert into public.user_places (sauna_id, rating) values ($1, 4) returning id`, [social.sauna]);
+    social.placeA = pa[0].id;
+    // 방문 없이 평가 불가(A·B 모두)
+    await expectDenied(as(A, `insert into public.reviews (sauna_id, content) values ($1, '미방문')`, [social.sauna]));
+    await expectDenied(as(B, `insert into public.reviews (sauna_id, content) values ($1, '미방문')`, [social.sauna]));
+    const v = await as(A, `insert into public.visits (user_place_id, visit_date) values ($1, '2025-01-05') returning id`, [social.placeA]);
+    social.visitA = v[0].id;
+    const r = await as(A, `insert into public.reviews (sauna_id, content) values ($1, '  노천탕이 좋아요  ') returning *`, [social.sauna]);
+    social.reviewA = r[0].id;
+    expect(r[0].rating).toBe(4); // 개인 장소 평점을 따름
+    expect(r[0].content).toBe('노천탕이 좋아요');
+    expect(r[0].is_rating_public).toBe(false);
+    expect(r[0].is_review_public).toBe(false);
+    // 같은 장소 중복 평가 불가
+    await expectDenied(as(A, `insert into public.reviews (sauna_id, content) values ($1, '두 번째')`, [social.sauna]));
+    // 기본 비공개: 공개 목록·집계에 포함되지 않음
+    expect(await as(null, `select * from public.sauna_reviews($1)`, [social.sauna])).toHaveLength(0);
+    let dir = await as(null, `select review_count, avg_rating from public.sauna_directory where id = $1`, [social.sauna]);
+    expect(dir[0].review_count).toBe(0);
+    expect(dir[0].avg_rating).toBeNull();
+    // 원본 행은 소유자만 조회
+    await expectDenied(as(null, `select * from public.reviews`));
+    expect(await as(B, `select * from public.reviews where id = $1`, [social.reviewA])).toHaveLength(0);
+    // 평점·운영 상태·작성자는 직접 바꿀 수 없음, 150자 초과 불가, 타인 평가 수정 불가
+    await expectDenied(as(A, `update public.reviews set rating = 1 where id = $1`, [social.reviewA]));
+    await expectDenied(as(A, `update public.reviews set status = 'published' where id = $1`, [social.reviewA]));
+    await expectDenied(as(A, `update public.reviews set content = repeat('가', 151) where id = $1`, [social.reviewA]));
+    expect(await as(B, `update public.reviews set content = '변조' where id = $1 returning id`, [social.reviewA])).toHaveLength(0);
+    // 평점만 공개
+    await as(A, `update public.reviews set is_rating_public = true where id = $1`, [social.reviewA]);
+    let list = await as(null, `select * from public.sauna_reviews($1)`, [social.sauna]);
+    expect(list).toHaveLength(1);
+    expect(list[0].rating).toBe(4);
+    expect(list[0].content).toBeNull();
+    expect(Object.keys(list[0])).not.toContain('user_id');
+    // 한줄평도 공개 + 개인 평점 변경이 공개 평점에 반영
+    await as(A, `update public.reviews set is_review_public = true where id = $1`, [social.reviewA]);
+    await as(A, `update public.user_places set rating = 5 where id = $1`, [social.placeA]);
+    list = await as(null, `select * from public.sauna_reviews($1)`, [social.sauna]);
+    expect(list[0].rating).toBe(5);
+    expect(list[0].content).toBe('노천탕이 좋아요');
+    expect(list[0].author_username).toBeNull(); // 공개 프로필이 아니면 프로필 링크 없음
+    dir = await as(null, `select review_count, avg_rating, public_review_count from public.sauna_directory where id = $1`, [social.sauna]);
+    expect([dir[0].review_count, dir[0].avg_rating, dir[0].public_review_count]).toEqual([1, 5, 1]);
+    // 평점 비공개 전환 → 집계 제외
+    await as(A, `update public.reviews set is_rating_public = false where id = $1`, [social.reviewA]);
+    dir = await as(null, `select review_count from public.sauna_directory where id = $1`, [social.sauna]);
+    expect(dir[0].review_count).toBe(0);
+    await as(A, `update public.reviews set is_rating_public = true where id = $1`, [social.reviewA]);
+    // 마지막 방문 삭제 → 평가는 남지만 공개에서 제외, 방문 재기록 시 복귀
+    await as(A, `delete from public.visits where id = $1`, [social.visitA]);
+    expect(await as(null, `select * from public.sauna_reviews($1)`, [social.sauna])).toHaveLength(0);
+    expect(await as(A, `select id from public.reviews where id = $1`, [social.reviewA])).toHaveLength(1);
+    await as(A, `insert into public.visits (user_place_id, visit_date) values ($1, '2025-02-01')`, [social.placeA]);
+    expect(await as(null, `select * from public.sauna_reviews($1)`, [social.sauna])).toHaveLength(1);
+  });
+
+  it('social: public profile honours privacy settings and never returns visit dates', async () => {
+    await as(A, `update public.profiles set username = 'tang_a', bio = '노천탕 좋아함' where id = $1`, [A]);
+    await expectDenied(as(A, `update public.profiles set moderation_status = 'active' where id = $1`, [A]));
+    await expectDenied(as(B, `update public.profiles set username = 'Bad Name!' where id = $1`, [B]));
+    // 아이디 중복 불가
+    await expectDenied(as(B, `update public.profiles set username = 'tang_a' where id = $1`, [B]));
+    // 공개 설정 전: 타인·비로그인은 조회 불가, 본인 미리보기만 가능
+    expect(await as(null, `select * from public.public_profile('tang_a')`)).toHaveLength(0);
+    expect(await as(B, `select * from public.public_profile('tang_a', true)`)).toHaveLength(0);
+    expect(await as(A, `select * from public.public_profile('tang_a', true)`)).toHaveLength(1);
+    await as(A, `insert into public.profile_privacy_settings (user_id, is_public) values ($1, true)`, [A]);
+    expect(await as(B, `select * from public.profile_privacy_settings`)).toHaveLength(0);
+    await expectDenied(as(B, `update public.profile_privacy_settings set is_public = false where user_id = $1 returning 1`, [A]).then((r) => {
+      if (r.length === 0) throw new Error('no rows');
+    }));
+    let prof = await as(null, `select * from public.public_profile('TANG_A')`);
+    expect(prof).toHaveLength(1);
+    expect(prof[0].bio).toBe('노천탕 좋아함');
+    expect([prof[0].total_visits, prof[0].collected_count, prof[0].review_count, prof[0].plan_count]).toEqual([null, null, null, null]);
+    expect(Object.keys(prof[0])).not.toContain('email');
+    // 항목별 비공개가 기본: 장소·한줄평 없음
+    expect(await as(null, `select * from public.public_profile_places('tang_a')`)).toHaveLength(0);
+    expect(await as(null, `select * from public.public_profile_reviews('tang_a')`)).toHaveLength(0);
+    await as(A, `update public.profile_privacy_settings set show_visited_places = true, show_reviews = true, show_total_visit_count = true where user_id = $1`, [A]);
+    let places = await as(null, `select * from public.public_profile_places('tang_a')`);
+    const mine = places.find((p) => p.sauna_id === social.sauna)!;
+    expect(mine.visit_count).toBeNull(); // 장소별 방문 횟수는 별도 동의
+    expect(mine.rating).toBeNull(); // 평점 프로필 표시는 별도 동의
+    for (const p of places) expect(Object.keys(p).some((k) => /date|time|memo|amount/.test(k))).toBe(false);
+    await as(A, `update public.profile_privacy_settings set show_place_visit_count = true, show_ratings = true where user_id = $1`, [A]);
+    places = await as(null, `select * from public.public_profile_places('tang_a')`);
+    expect(places.find((p) => p.sauna_id === social.sauna)!.visit_count).toBe(1);
+    expect(places.find((p) => p.sauna_id === social.sauna)!.rating).toBe(5);
+    const reviews = await as(null, `select * from public.public_profile_reviews('tang_a')`);
+    expect(reviews.map((r) => r.content)).toContain('노천탕이 좋아요');
+    prof = await as(null, `select * from public.public_profile('tang_a')`);
+    expect(prof[0].total_visits).toBeGreaterThan(0);
+    expect(prof[0].review_count).toBe(1);
+    // 상세 화면 한줄평에서 공개 프로필 링크가 생김
+    const list = await as(null, `select author_username, author_collected from public.sauna_reviews($1)`, [social.sauna]);
+    expect(list[0].author_username).toBe('tang_a');
+    // 장소를 프로필에서 숨기면 도감·한줄평 탭에서 모두 빠짐(더 제한적인 설정 우선)
+    await as(A, `update public.user_places set hidden_from_profile = true where id = $1`, [social.placeA]);
+    places = await as(null, `select * from public.public_profile_places('tang_a')`);
+    expect(places.some((p) => p.sauna_id === social.sauna)).toBe(false);
+    expect((await as(null, `select * from public.public_profile_reviews('tang_a')`)).some((r) => r.sauna_id === social.sauna)).toBe(false);
+    await as(A, `update public.user_places set hidden_from_profile = false where id = $1`, [social.placeA]);
+    // 비공개 전환 즉시 조회 불가
+    await as(A, `update public.profile_privacy_settings set is_public = false where user_id = $1`, [A]);
+    expect(await as(null, `select * from public.public_profile_places('tang_a')`)).toHaveLength(0);
+    expect((await as(null, `select author_username from public.sauna_reviews($1)`, [social.sauna]))[0].author_username).toBeNull();
+    await as(A, `update public.profile_privacy_settings set is_public = true where user_id = $1`, [A]);
+  });
+
+  it('social: user search only returns public, searchable profiles by id or nickname', async () => {
+    expect(await as(null, `select * from public.search_profiles('tang')`)).toHaveLength(0); // 검색 노출 미동의
+    await as(A, `update public.profile_privacy_settings set is_searchable = true where user_id = $1`, [A]);
+    expect((await as(null, `select username from public.search_profiles('tang')`)).map((r) => r.username)).toEqual(['tang_a']);
+    expect(await as(null, `select * from public.search_profiles('에이')`)).toHaveLength(1);
+    expect(await as(null, `select * from public.search_profiles('a@example.com')`)).toHaveLength(0);
+    expect(await as(null, `select * from public.search_profiles('t')`)).toHaveLength(0); // 한 글자 검색 불가
+    expect(await as(null, `select * from public.search_profiles('%')`)).toHaveLength(0); // 와일드카드 무력화
+  });
+
+  it('social: profile reports, admin hiding and moderation history', async () => {
+    const rep = await as(B, `insert into public.reports (target_type, target_id, reason) values ('profile', $1, 'abuse') returning id`, [A]);
+    await expectDenied(as(B, `select public.admin_report_target('profile', $1)`, [A]));
+    const t = await as(ADMIN, `select public.admin_report_target('profile', $1) as t`, [A]);
+    expect(t[0].t.username).toBe('tang_a');
+    await as(ADMIN, `select public.resolve_report($1, 'hide_target', null)`, [rep[0].id]);
+    expect(await as(null, `select * from public.public_profile('tang_a')`)).toHaveLength(0);
+    expect(await as(null, `select * from public.search_profiles('tang')`)).toHaveLength(0);
+    expect(await as(B, `select * from public.moderation_actions`)).toHaveLength(0);
+    expect((await as(ADMIN, `select action from public.moderation_actions where target_id = $1`, [A])).map((r) => r.action)).toContain('hide_target');
+    // 리뷰 숨김 → 공개 목록·집계 제외(내용은 수정하지 않음)
+    const rr = await as(B, `insert into public.reports (target_type, target_id, reason) values ('review', $1, 'spam') returning id`, [social.reviewA]);
+    await as(ADMIN, `select public.resolve_report($1, 'hide_target', null)`, [rr[0].id]);
+    expect(await as(null, `select * from public.sauna_reviews($1)`, [social.sauna])).toHaveLength(0);
+    expect((await as(A, `select content, status from public.reviews where id = $1`, [social.reviewA]))[0]).toEqual({ content: '노천탕이 좋아요', status: 'hidden' });
+    await expectDenied(as(A, `update public.reviews set status = 'published' where id = $1`, [social.reviewA]));
+    await as(ADMIN, `select public.resolve_report($1, 'restore_target', null)`, [rr[0].id]);
+    await as(ADMIN, `select public.resolve_report($1, 'restore_target', null)`, [rep[0].id]);
+    expect(await as(null, `select * from public.public_profile('tang_a')`)).toHaveLength(1);
   });
 
   it('reports + admin moderation; admin role is not self-assignable', async () => {

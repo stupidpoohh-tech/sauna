@@ -37,7 +37,7 @@ export function useAddToWishlist() {
         throw e;
       }
     },
-    { success: (r) => (r === 'added' ? '방문 예정에 추가했습니다.' : '이미 방문 예정에 있는 장소입니다.') },
+    { success: (r) => (r === 'added' ? '한탕 계획에 추가했습니다.' : '이미 한탕 계획에 있는 장소입니다.') },
   );
   return {
     ...m,
@@ -55,7 +55,7 @@ export function WishlistButton({ saunaId, size = 'md', className }: { saunaId: s
   const w = useAddToWishlist();
   return (
     <Button size={size} onClick={() => w.add(saunaId)} loading={w.isPending} className={className}>
-      <BookmarkPlus className="size-4" /> 방문 예정
+      <BookmarkPlus className="size-4" /> 한탕 계획
     </Button>
   );
 }

@@ -95,7 +95,7 @@ export function LocatePlacesPage() {
       <PageHeader eyebrow="MY ATLAS · 데이터" title="미확인 장소 위치 등록" />
       <div className="space-y-4 px-5 lg:px-8">
         <p className="text-[13px] text-mute">
-          위치가 확인되지 않은 개인 장소입니다. 주소를 검색해 고르면 지도에서 위치를 확인할 수 있고, 확정한 장소를 한 번에 저장합니다. 방문 기록·방문 예정·평면도는 그대로 유지됩니다.
+          위치가 확인되지 않은 개인 장소입니다. 주소를 검색해 고르면 지도에서 위치를 확인할 수 있고, 확정한 장소를 한 번에 저장합니다. 방문 기록·한탕 계획·평면도는 그대로 유지됩니다.
         </p>
 
         {doneList.length > 0 && (
@@ -164,7 +164,7 @@ function PlaceRow({ s, entry, open, disabled, onToggle, onStage }: { s: PlaceSum
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-medium">{s.name}</p>
           <p className="truncate text-[12px] text-mute">
-            {categoryLabel(s.category)} · 방문 {s.visitCount}회{s.wishlist ? ' · 방문 예정' : ''}
+            {categoryLabel(s.category)} · 방문 {s.visitCount}회{s.wishlist ? ' · 한탕 계획' : ''}
             {s.plans.length ? ` · 평면도 ${s.plans.length}` : ''}
           </p>
           {entry?.staged && <p className="mt-0.5 truncate text-[12px] text-pine-deep">확정 대기 · {entry.staged.label}</p>}

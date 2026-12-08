@@ -2,12 +2,10 @@ import type {
   FloorPlan,
   ImportPayloadPlace,
   ImportResult,
-  Profile,
   Publication,
   Report,
   ReportReason,
   ReportTarget,
-  Review,
   Sauna,
   SaunaCandidate,
   SaunaDirectoryRow,
@@ -22,6 +20,7 @@ import type {
   Category,
 } from '../types';
 import type { PlanData } from '../floorplan/types';
+import type { MyProfile, MyReview, Paged, PrivacySettings, ProfilePatch, ProfilePlace, ProfilePlan, ProfileReview, ProfileSearchRow, PublicProfile, PublicReview, ReviewInput, ReviewSort, SaunaOrder } from '../social';
 
 export interface SessionUser {
   id: string;
@@ -36,7 +35,7 @@ export interface MyData {
 }
 
 export interface SaunaQuery {
-  order?: "recent";
+  order?: SaunaOrder | "recent";
   query?: string;
   category?: Category | null;
   limit?: number;
@@ -60,7 +59,7 @@ export interface PlanInput {
   description?: string | null;
 }
 
-export type PlacePatch = Partial<Pick<UserPlace, 'custom_name' | 'custom_category' | 'custom_region' | 'is_favorite' | 'personal_note' | 'rating'>>;
+export type PlacePatch = Partial<Pick<UserPlace, 'custom_name' | 'custom_category' | 'custom_region' | 'is_favorite' | 'personal_note' | 'rating' | 'hidden_from_profile'>>;
 
 export interface AtlasApi {
   readonly mode: 'supabase' | 'local';
@@ -73,8 +72,11 @@ export interface AtlasApi {
   signUp(email: string, password: string, displayName: string): Promise<{ needsConfirmation: boolean }>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
-  getMyProfile(): Promise<Profile | null>;
+  getMyProfile(): Promise<MyProfile | null>;
   updateDisplayName(name: string): Promise<void>;
+  updateMyProfile(patch: ProfilePatch): Promise<void>;
+  getPrivacy(): Promise<PrivacySettings>;
+  updatePrivacy(patch: Partial<PrivacySettings>): Promise<void>;
   deleteAccount(): Promise<void>;
 
   // public directory
@@ -93,9 +95,20 @@ export interface AtlasApi {
   clonePublication(id: string): Promise<string>;
 
   // reviews / reports / suggestions
-  listReviews(saunaId: string): Promise<Review[]>;
-  upsertReview(saunaId: string, rating: number, content: string | null): Promise<void>;
+  /** 공개 평가 목록(서버가 공개 설정·완료 방문·운영 상태를 검사). */
+  listSaunaReviews(saunaId: string, sort: ReviewSort, offset: number, limit?: number): Promise<Paged<PublicReview>>;
+  getMyReview(saunaId: string): Promise<MyReview | null>;
+  listMyReviews(): Promise<MyReview[]>;
+  /** 장소별 평가 1건을 만들거나 고칩니다. 평점은 개인 장소 평점(updatePlace rating)을 따릅니다. */
+  saveMyReview(saunaId: string, input: ReviewInput): Promise<MyReview>;
   deleteReview(id: string): Promise<void>;
+
+  // public profiles
+  getPublicProfile(username: string, preview?: boolean): Promise<PublicProfile | null>;
+  listProfilePlaces(username: string, preview?: boolean): Promise<ProfilePlace[]>;
+  listProfileReviews(username: string, offset: number, preview?: boolean): Promise<Paged<ProfileReview>>;
+  listProfilePlans(username: string, preview?: boolean): Promise<ProfilePlan[]>;
+  searchProfiles(query: string, offset: number): Promise<Paged<ProfileSearchRow>>;
   report(target: ReportTarget, targetId: string, reason: ReportReason, detail: string | null): Promise<void>;
   suggest(saunaId: string, changes: Partial<Record<SuggestionField, string>>, note: string | null): Promise<void>;
 
@@ -132,6 +145,7 @@ export interface AtlasApi {
   listReports(status: 'open' | 'all'): Promise<Report[]>;
   resolveReport(id: string, action: 'hide_target' | 'restore_target' | 'dismiss', note?: string): Promise<void>;
   listSuggestions(): Promise<Suggestion[]>;
+  adminReportTarget(type: 'profile' | 'review', id: string): Promise<Record<string, unknown> | null>;
   resolveSuggestion(id: string, accept: boolean): Promise<void>;
 }
 

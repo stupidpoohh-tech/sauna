@@ -1,9 +1,10 @@
-import { SaunaIllustration } from '@/components/SaunaIllustration';
+import { PlaceTypeArtwork } from '@/components/PlaceTypeArtwork';
+import { RatingMarks } from '@/components/social/bits';
 import { BathSprite } from '@/components/BathSprite';
 import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
+import { CalendarCheck, Map as MapIcon, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useMyAtlas, useMyMutation, MY_KEY } from '@/hooks/useAtlas';
 import type { PlaceSummary } from '@/lib/domain/places';
@@ -15,58 +16,52 @@ import { CATEGORIES, CATEGORY_LABEL, type Category, type Wishlist } from '@/lib/
 import { PlanThumb } from '@/components/plan/PlanSvg';
 import { PlacePicker, resolvePlaceChoice, type PlaceChoice } from '@/components/PlacePicker';
 import { categoryLabel } from '@/components/SaunaBits';
-import { Button, ButtonLink, Chip, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Segmented, Select, Sheet, Stat, Textarea } from '@/components/ui';
+import { Button, ButtonLink, Chip, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Segmented, Select, Sheet, Textarea } from '@/components/ui';
 import { toast } from '@/stores/toast';
 import { cn } from '@/lib/cn';
 
-type Tab = 'visited' | 'wishlist' | 'favorite' | 'plans';
-const TABS: { value: Tab; label: string; path: string }[] = [
-  { value: 'visited', label: '방문한 탕', path: '/my/collection' },
-  { value: 'wishlist', label: '방문 예정', path: '/my/wishlist' },
-  { value: 'favorite', label: '즐겨찾기', path: '/my/collection?tab=favorite' },
-  { value: 'plans', label: '나의 탕 도면', path: '/my/plans' },
-];
+type Tab = 'visited' | 'wishlist' | 'plans';
 
+/**
+ * /my/collection = 한탕 도감(방문해 수집한 목욕탕, 장소당 카드 1장).
+ * /my/wishlist(한탕 계획)·/my/plans(나의 탕 도면)는 MY에 속한 개인 관리 화면으로 같은 파일에서 렌더링합니다.
+ */
 export function CollectionPage({ initialTab }: { initialTab?: Tab }) {
   const location = useLocation();
-  const navigate = useNavigate();
-  const tab: Tab = initialTab ?? ((new URLSearchParams(location.search).get('tab') as Tab | null) ?? 'visited');
+  const tab: Tab = initialTab ?? 'visited';
+  const favoriteOnly = new URLSearchParams(location.search).get('tab') === 'favorite';
   const { atlas, isLoading, error, refetch } = useMyAtlas();
 
   if (isLoading) return <LoadingBlock className="h-full" />;
   if (error) return <ErrorState error={error} onRetry={() => refetch()} />;
   if (!atlas) return null;
 
-  const visited = atlas.summaries.filter((s) => s.visitCount > 0);
-  const withPlan = atlas.summaries.filter((s) => s.plans.some((p) => p.canvas_data.objects.length > 0));
+  if (tab !== 'visited')
+    return (
+      <div className="mx-auto max-w-6xl pb-10">
+        <PageHeader eyebrow={<Link to="/my">MY</Link>} title={tab === 'wishlist' ? '한탕 계획' : '나의 탕 도면'} />
+        <div className="px-5 pt-2 lg:px-8">{tab === 'wishlist' ? <WishlistTab /> : <PlansTab />}</div>
+      </div>
+    );
 
+  const visited = atlas.summaries.filter((s) => s.visitCount > 0);
+  const total = visited.reduce((n, s) => n + s.visitCount, 0);
   return (
     <div className="mx-auto max-w-6xl pb-10">
-      <PageHeader eyebrow="목욕탕 수집 기록" title="한탕 도감" />
-      <div className="grid grid-cols-3 gap-4 px-5 lg:px-8" data-testid="collection-summary">
-        <Stat label="전체 컬렉션" value={atlas.summaries.length} />
-        <Stat label="방문한 장소" value={visited.length} />
-        <Stat label="평면도 완성" value={withPlan.length} />
-      </div>
-      <div className="no-scrollbar mt-5 flex gap-1 overflow-x-auto border-b border-line px-5 lg:px-8" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            role="tab"
-            aria-selected={tab === t.value}
-            type="button"
-            onClick={() => navigate(t.path)}
-            className={cn('-mb-px h-11 shrink-0 border-b-2 px-3 text-[14px] whitespace-nowrap', tab === t.value ? 'border-ink font-medium text-ink' : 'border-transparent text-mute hover:text-ink')}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageHeader
+        eyebrow="방문한 목욕탕 수집"
+        title="한탕 도감"
+        actions={
+          <ButtonLink to="/my/map" size="sm" variant="ghost">
+            <MapIcon className="size-4" /> 지도로 보기
+          </ButtonLink>
+        }
+      />
+      <p className="px-5 text-[13px] text-mute num lg:px-8" data-testid="collection-summary">
+        수집한 탕 <b className="text-ink">{visited.length}</b>곳 · 누적 한탕 <b className="text-ink">{total}</b>회
+      </p>
       <div className="px-5 pt-4 lg:px-8">
-        {tab === 'visited' && <PlaceGrid summaries={atlas.summaries} mode="visited" />}
-        {tab === 'favorite' && <PlaceGrid summaries={atlas.summaries.filter((s) => s.isFavorite)} mode="favorite" />}
-        {tab === 'wishlist' && <WishlistTab />}
-        {tab === 'plans' && <PlansTab />}
+        <PlaceGrid summaries={atlas.summaries} initialFavorite={favoriteOnly} />
       </div>
     </div>
   );
@@ -74,13 +69,13 @@ export function CollectionPage({ initialTab }: { initialTab?: Tab }) {
 
 type SortKey = 'count' | 'recent' | 'first' | 'rating' | 'name';
 
-function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visited' | 'favorite' }) {
+function PlaceGrid({ summaries, initialFavorite }: { summaries: PlaceSummary[]; initialFavorite: boolean }) {
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState<SortKey>('count');
+  const [sort, setSort] = useState<SortKey>('first');
   const [region, setRegion] = useState('');
   const [category, setCategory] = useState<Category | ''>('');
-  const [plan, setPlan] = useState<'any' | 'with' | 'without'>('any');
-  const base = mode === 'visited' ? summaries.filter((s) => s.visitCount > 0 || !s.wishlist) : summaries;
+  const [favorite, setFavorite] = useState(initialFavorite);
+  const base = summaries.filter((s) => s.visitCount > 0 || !s.wishlist);
   const regions = [...new Set(base.map((s) => provinceOf(s.region) ?? '지역 미확인'))].sort();
 
   const list = useMemo(() => {
@@ -89,21 +84,19 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
       .filter((s) => !n || normalizeName(s.name).includes(n))
       .filter((s) => !region || (provinceOf(s.region) ?? '지역 미확인') === region)
       .filter((s) => !category || s.category === category)
-      .filter((s) => (plan === 'with' ? s.plans.length > 0 : plan === 'without' ? s.plans.length === 0 : true));
+      .filter((s) => !favorite || s.isFavorite);
     const cmp: Record<SortKey, (a: PlaceSummary, b: PlaceSummary) => number> = {
       count: (a, b) => b.visitCount - a.visitCount || (a.collectionNumber ?? 1e9) - (b.collectionNumber ?? 1e9),
-      recent: (a, b) => (b.lastVisit ?? '').localeCompare(a.lastVisit ?? ''),
+      recent: (a, b) => (b.lastVisit ?? '').localeCompare(a.lastVisit ?? '') || a.name.localeCompare(b.name, 'ko'),
       first: (a, b) => (a.collectionNumber ?? 1e9) - (b.collectionNumber ?? 1e9) || a.name.localeCompare(b.name, 'ko'),
-      rating: (a, b) => (b.avgRating ?? -1) - (a.avgRating ?? -1),
+      rating: (a, b) => (b.avgRating ?? -1) - (a.avgRating ?? -1) || a.name.localeCompare(b.name, 'ko'),
       name: (a, b) => a.name.localeCompare(b.name, 'ko'),
     };
     return sorted.sort(cmp[sort]);
-  }, [base, q, region, category, plan, sort]);
+  }, [base, q, region, category, favorite, sort]);
 
   if (base.length === 0)
-    return mode === 'favorite' ? (
-      <EmptyState title="즐겨찾기한 장소가 없습니다" body="장소 상세 화면에서 별 아이콘을 눌러 추가할 수 있습니다." />
-    ) : (
+    return (
       <EmptyState icon={<BathSprite name="bucket" />} title="첫 번째 탕을 수집해 보세요." body="방문을 기록하면 처음 방문한 순서대로 번호가 붙어 도감처럼 쌓입니다." action={<ButtonLink to="/visits/new" variant="primary">방문 기록하기</ButtonLink>} />
     );
 
@@ -116,11 +109,11 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
         </label>
         <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
           <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-10 w-full min-w-0" aria-label="정렬">
-            <option value="first">최초 방문순</option>
-            <option value="count">방문 횟수순</option>
-            <option value="recent">최근 방문순</option>
-            <option value="rating">만족도순</option>
+            <option value="first">도감 번호순</option>
             <option value="name">이름순</option>
+            <option value="recent">최근 방문순</option>
+            <option value="count">방문 횟수순</option>
+            <option value="rating">나의 평점순</option>
           </Select>
           <Select value={region} onChange={(e) => setRegion(e.target.value)} className="h-10 w-full min-w-0" aria-label="지역">
             <option value="">전체 지역</option>
@@ -136,17 +129,15 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
               </option>
             ))}
           </Select>
-          <Select value={plan} onChange={(e) => setPlan(e.target.value as typeof plan)} className="h-10 w-full min-w-0" aria-label="평면도">
-            <option value="any">평면도 전체</option>
-            <option value="with">평면도 있음</option>
-            <option value="without">평면도 없음</option>
-          </Select>
+          <button type="button" aria-pressed={favorite} onClick={() => setFavorite(!favorite)} className={cn('inline-flex h-10 items-center justify-center gap-1 rounded-md border px-3 text-[14px]', favorite ? 'border-pine bg-pine-soft text-pine-deep' : 'border-line-strong text-ink')}>
+            <Star className={cn('size-4', favorite && 'fill-current')} /> 즐겨찾기
+          </button>
         </div>
       </div>
       {list.length === 0 ? (
         <EmptyState title="조건에 맞는 장소가 없습니다" />
       ) : (
-        <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-testid="collection-grid">
+        <ul className="dex-grid" data-testid="collection-grid">
           {list.map((s) => (
             <CollectionCard key={s.place.id} s={s} />
           ))}
@@ -157,19 +148,34 @@ function PlaceGrid({ summaries, mode }: { summaries: PlaceSummary[]; mode: 'visi
 }
 
 function CollectionCard({ s }: { s: PlaceSummary }) {
+  const collected = s.visitCount > 0;
   return (
     <li>
-      <Link to={`/my/saunas/${s.place.id}`} className="collection-ticket group block" data-testid="collection-card">
-        <div className="relative">
-          <div className="specimen"><SaunaIllustration id={s.place.sauna_id} category={s.category} name={s.name} size={100}/>
-            {s.plans[0]?.canvas_data.objects.length ? <PlanThumb plan={s.plans[0].canvas_data} className="absolute bottom-1 right-1 size-12 rounded border border-line bg-white" title={s.name+' 탕 도면'}/> : <small>도면 미등록</small>}
-          </div>
-          <span className="absolute top-2 left-2 rounded-sm bg-[#f6cc57] px-1.5 py-0.5 text-[11px] text-mute num">{s.collectionNumber ? `No.${String(s.collectionNumber).padStart(3, '0')}` : s.wishlist ? '예정' : '—'}</span>
-          {s.isFavorite && <Star className="absolute top-2 right-2 size-4 fill-wood text-wood" />}
+      <Link to={`/my/saunas/${s.place.id}`} className="dex-card" data-testid="collection-card">
+        <div className={'dex-card-art type-' + (s.category ?? 'other')}>
+          <PlaceTypeArtwork category={s.category} size={88} />
         </div>
-        <p className="mt-2 truncate text-[14px] font-medium">{s.name}</p>
-        <p className="truncate text-[12px] text-mute">{s.region ?? (s.sauna ? categoryLabel(s.category) : '위치 미확인')}</p>
-        <p className="mt-0.5 text-[12px] text-mute num">{s.firstVisit ? `${formatDotDate(s.firstVisit)} 첫 방문 · ${s.visitCount}회` : '방문일 미확인 · 0회'}</p>
+        {s.collectionNumber ? <span className="dex-no num">No.{String(s.collectionNumber).padStart(3, '0')}</span> : null}
+        {collected && (
+          <span className="dex-stamp" aria-label="수집 완료">
+            한탕
+            <br />
+            완료
+          </span>
+        )}
+        <div className="dex-card-body">
+          <h3>
+            {s.isFavorite && <Star className="mr-1 inline size-3.5 fill-wood text-wood" aria-label="즐겨찾기" />}
+            {s.name}
+          </h3>
+          <p>
+            {s.region ?? '지역 미확인'} · {categoryLabel(s.category)}
+          </p>
+          <div className="dex-card-foot">
+            <span className="num">{collected ? `${s.visitCount}회 한탕` : '방문 기록 없음'}</span>
+            <RatingMarks value={s.avgRating} size={13} />
+          </div>
+        </div>
       </Link>
     </li>
   );
@@ -182,7 +188,7 @@ function WishlistTab() {
   const [edit, setEdit] = useState<Wishlist | null>(null);
   const [complete, setComplete] = useState<Wishlist | null>(null);
   const [remove, setRemove] = useState<Wishlist | null>(null);
-  const del = useMyMutation((id: string) => api.deleteWishlist(id), { success: '방문 예정에서 삭제했습니다.', onSuccess: () => setRemove(null) });
+  const del = useMyMutation((id: string) => api.deleteWishlist(id), { success: '한탕 계획에서 삭제했습니다.', onSuccess: () => setRemove(null) });
   if (!atlas) return null;
   const items = atlas.data.wishlists
     .filter((w) => w.status === 'planned')
@@ -192,11 +198,11 @@ function WishlistTab() {
     <>
       <div className="mb-4 flex justify-end">
         <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>
-          <Plus className="size-4" /> 방문 예정 추가
+          <Plus className="size-4" /> 한탕 계획 추가
         </Button>
       </div>
       {items.length === 0 ? (
-        <EmptyState title="다음 한탕을 찾아 떠나볼까요?" body="가 보고 싶은 사우나를 담아 두세요. 방문 예정은 방문 횟수에 포함되지 않습니다." />
+        <EmptyState title="다음 한탕을 찾아 떠나볼까요?" body="가 보고 싶은 사우나를 담아 두세요. 한탕 계획은 방문 횟수에 포함되지 않습니다." />
       ) : (
         <ul className="divide-y divide-line" data-testid="wishlist">
           {items.map((w) => {
@@ -239,7 +245,7 @@ function WishlistTab() {
       )}
       <WishlistSheet open={addOpen || Boolean(edit)} item={edit} onClose={() => (setAddOpen(false), setEdit(null))} />
       {complete && <CompleteSheet w={complete} onClose={() => setComplete(null)} />}
-      <ConfirmDialog open={Boolean(remove)} onClose={() => setRemove(null)} title="방문 예정에서 삭제할까요?" confirmLabel="삭제" danger loading={del.isPending} onConfirm={() => remove && del.mutate(remove.id)} />
+      <ConfirmDialog open={Boolean(remove)} onClose={() => setRemove(null)} title="한탕 계획에서 삭제할까요?" confirmLabel="삭제" danger loading={del.isPending} onConfirm={() => remove && del.mutate(remove.id)} />
     </>
   );
 }
@@ -269,14 +275,14 @@ function WishlistSheet({ open, item, onClose }: { open: boolean; item: Wishlist 
       const placeId = await resolvePlaceChoice(choice!);
       await api.createWishlist({ user_place_id: placeId, ...patch });
     },
-    { success: item ? '수정했습니다.' : '방문 예정에 추가했습니다.', onSuccess: onClose },
+    { success: item ? '수정했습니다.' : '한탕 계획에 추가했습니다.', onSuccess: onClose },
   );
   if (!atlas) return null;
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={item ? '방문 예정 수정' : '방문 예정 추가'}
+      title={item ? '한탕 계획 수정' : '한탕 계획 추가'}
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
@@ -354,7 +360,7 @@ function CompleteSheet({ w, onClose }: { w: Wishlist; onClose: () => void }) {
       <Field label="실제 방문 날짜" htmlFor="c-date" error={date && !valid ? '오늘 이전 날짜를 입력해 주세요.' : null}>
         <Input id="c-date" type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} />
       </Field>
-      <p className="mt-3 text-[12px] text-mute">방문 기록이 하나 만들어지고 방문 예정은 완료 처리됩니다. 같은 예정을 다시 전환해도 기록은 중복되지 않습니다.</p>
+      <p className="mt-3 text-[12px] text-mute">방문 기록이 하나 만들어지고 한탕 계획은 완료 처리됩니다. 같은 예정을 다시 전환해도 기록은 중복되지 않습니다.</p>
     </Sheet>
   );
 }

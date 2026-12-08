@@ -11,7 +11,7 @@ import { formatDotDate } from '@/lib/domain/dates';
 import { toast } from '@/stores/toast';
 import { Button, EmptyState, ErrorState, LoadingBlock, PageHeader, Segmented } from '@/components/ui';
 
-const TARGET_LABEL = { publication: '공개 평면도', review: '리뷰', sauna: '사우나 정보' } as const;
+const TARGET_LABEL = { publication: '공개 탕 도면', review: '한줄평', sauna: '목욕탕 정보', profile: '공개 프로필' } as const;
 const STATUS_LABEL = { open: '처리 대기', resolved: '처리됨', dismissed: '기각' } as const;
 
 export function AdminReportsPage() {
@@ -62,7 +62,11 @@ function TargetPreview({ r }: { r: Report }) {
         const s = await api.getSauna(r.target_id);
         return s ? { label: `${s.name} · ${s.address ?? '주소 미등록'} (${s.visibility})`, to: `/explore/saunas/${s.id}` } : null;
       }
-      return { label: `리뷰 ${r.target_id.slice(0, 8)}`, to: null };
+      const t = await api.adminReportTarget(r.target_type, r.target_id);
+      if (!t) return null;
+      if (r.target_type === 'profile')
+        return { label: `${t.display_name} (@${t.username ?? '아이디 없음'}) · ${t.bio ?? '소개 없음'} · ${t.status === 'hidden' ? '숨김' : '공개 가능'}`, to: t.username ? `/users/${t.username}` : null };
+      return { label: `${t.sauna_name} · ${t.author}: “${t.content ?? '(한줄평 없음, 평점만)'}” (${t.status === 'hidden' ? '숨김' : '게시'})`, to: `/explore/saunas/${t.sauna_id}?tab=reviews` };
     },
   });
   if (q.isLoading) return <span className="text-mute">불러오는 중…</span>;

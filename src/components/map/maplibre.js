@@ -34,14 +34,19 @@ export function atlasStyles() {
   return { primary, fallback };
 }
 
-export async function createAtlasMap(container, signal, deselect) {
+export async function createAtlasMap(container, signal, deselect, options = {}) {
   const sdk = await loadSDK();
   signal.throwIfAborted();
   const style = atlasStyles().primary;
   async function open(style) {
     const map = new sdk.Map({
       container, center: [126.978, 37.5665], zoom: 11,
-      style
+      style,
+      // 페이지 안에 넣은 지도: 한 손가락 스크롤은 페이지로, 두 손가락(또는 Ctrl+휠)으로 지도 조작
+      cooperativeGestures: Boolean(options.cooperative),
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false
     });
     const observer = new ResizeObserver(() => map.resize());
     observer.observe(container);
@@ -103,6 +108,11 @@ export async function createAtlasMap(container, signal, deselect) {
   return {
     center(lng, lat, zoom) { map.easeTo({ center: [lng, lat], zoom: zoom ?? map.getZoom() }); },
     zoom(delta) { map.zoomTo(map.getZoom() + delta); },
+    setCooperative(on) {
+      const h = map.cooperativeGestures;
+      if (h) { if (on) h.enable(); else h.disable(); }
+      container.style.touchAction = on ? '' : 'none';
+    },
     fit(points) {
       const bounds = new sdk.LngLatBounds();
       valid(points).forEach(p => bounds.extend([p.lng, p.lat]));

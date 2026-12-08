@@ -128,7 +128,7 @@ export function StatisticsPage() {
         </section>
       </div>
       <p className="mt-10 px-5 text-[12px] text-mute lg:px-8">
-        통계는 오늘({formatDotDate(atlas.today)})까지 완료된 방문 기록으로 계산합니다. 방문 예정은 포함하지 않습니다. 
+        통계는 오늘({formatDotDate(atlas.today)})까지 완료된 방문 기록으로 계산합니다. 한탕 계획은 포함하지 않습니다. 
       </p>
     </div>
   );

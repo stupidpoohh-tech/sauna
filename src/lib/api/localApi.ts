@@ -15,7 +15,6 @@ import type {
   ImportResult,
   Publication,
   Report,
-  Review,
   Sauna,
   SaunaCandidate,
   SaunaDirectoryRow,
@@ -24,6 +23,7 @@ import type {
   Visit,
   Wishlist,
 } from '../types';
+import { DEFAULT_PRIVACY, REVIEW_MAX, type AvatarKey, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type PublicProfile, type ReviewInput, type ReviewSort, USERNAME_RE } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 const KEY = 'sauna-atlas:local:v1';
@@ -43,8 +43,21 @@ interface Batch {
   created_at: string;
 }
 
+interface LocalReview {
+  id: string;
+  sauna_id: string;
+  user_id: string;
+  content: string | null;
+  is_rating_public: boolean;
+  is_review_public: boolean;
+  status: 'published' | 'hidden';
+  created_at: string;
+  updated_at: string;
+}
+
 interface Db {
-  profile: { id: string; display_name: string };
+  profile: { id: string; display_name: string; username?: string | null; avatar_key?: AvatarKey; bio?: string | null; moderation_status?: 'active' | 'hidden' };
+  privacy: PrivacySettings;
   saunas: Sauna[];
   places: Omit<UserPlace, 'sauna'>[];
   visits: Visit[];
@@ -52,7 +65,7 @@ interface Db {
   plans: FloorPlan[];
   publications: Omit<Publication, 'author' | 'sauna'>[];
   likes: Like[];
-  reviews: Omit<Review, 'author'>[];
+  reviews: LocalReview[];
   reports: Report[];
   suggestions: Suggestion[];
   batches: Batch[];
@@ -67,6 +80,7 @@ const uuid = () =>
 function emptyDb(): Db {
   return {
     profile: { id: LOCAL_USER.id, display_name: '로컬 사용자' },
+    privacy: { ...DEFAULT_PRIVACY },
     saunas: [],
     places: [],
     visits: [],
@@ -145,12 +159,40 @@ export class LocalApi implements AtlasApi {
     throw new ApiError('로컬 체험 모드에서는 로그인이 필요하지 않습니다.', 'validation');
   }
   async signOut() {}
+  private me(db: Db): MyProfile {
+    const p = db.profile;
+    return { id: p.id, display_name: p.display_name, username: p.username ?? null, avatar_key: p.avatar_key ?? 'mascot', bio: p.bio ?? null, moderation_status: p.moderation_status ?? 'active' };
+  }
   async getMyProfile() {
-    return this.query((db) => db.profile);
+    return this.query((db) => this.me(db));
   }
   async updateDisplayName(name: string) {
+    await this.updateMyProfile({ display_name: name });
+  }
+  async updateMyProfile(patch: ProfilePatch) {
     await this.write((db) => {
-      db.profile.display_name = name.trim().slice(0, 30) || db.profile.display_name;
+      if (patch.display_name !== undefined) {
+        const n = patch.display_name.trim().slice(0, 30);
+        if (!n) throw new ApiError('입력값을 확인해 주세요.', 'validation');
+        db.profile.display_name = n;
+      }
+      if (patch.username !== undefined) {
+        if (patch.username !== null && !USERNAME_RE.test(patch.username)) throw new ApiError('아이디는 영문 소문자·숫자·밑줄(_) 3~20자로 정해 주세요.', 'validation');
+        db.profile.username = patch.username;
+      }
+      if (patch.avatar_key !== undefined) db.profile.avatar_key = patch.avatar_key;
+      if (patch.bio !== undefined) {
+        if (patch.bio && patch.bio.length > 80) throw new ApiError('자기소개는 80자 이내로 작성해 주세요.', 'validation');
+        db.profile.bio = patch.bio?.trim() || null;
+      }
+    });
+  }
+  async getPrivacy() {
+    return this.query((db) => ({ ...DEFAULT_PRIVACY, ...db.privacy }));
+  }
+  async updatePrivacy(patch: Partial<PrivacySettings>) {
+    await this.write((db) => {
+      db.privacy = { ...DEFAULT_PRIVACY, ...db.privacy, ...patch };
     });
   }
   async deleteAccount() {
@@ -160,16 +202,18 @@ export class LocalApi implements AtlasApi {
   // ── directory ─────────────────────────────────────────────────────────────
   private directoryRow(db: Db, s: Sauna): SaunaDirectoryRow {
     const pubs = db.publications.filter((p) => p.sauna_id === s.id && p.status === 'published');
-    const reviews = db.reviews.filter((r) => r.sauna_id === s.id && r.status === 'published');
+    const visible = db.reviews.filter((r) => r.sauna_id === s.id && r.status === 'published' && this.hasVisit(db, s.id));
+    const rated = visible.filter((r) => r.is_rating_public).map(() => this.placeRating(db, s.id)).filter((x): x is number => x != null);
     return {
       ...s,
       public_plan_count: pubs.length,
-      review_count: reviews.length,
-      avg_rating: reviews.length ? Math.round((reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 100) / 100 : null,
+      review_count: rated.length,
+      avg_rating: rated.length ? Math.round((rated.reduce((a, r) => a + r, 0) / rated.length) * 10) / 10 : null,
+      public_review_count: visible.filter((r) => r.is_review_public && r.content).length,
     };
   }
 
-  async listSaunas(q: { query?: string; category?: string | null; limit?: number; order?: "recent" }) {
+  async listSaunas(q: Parameters<AtlasApi['listSaunas']>[0]) {
     return this.query((db) => {
       const text = q.query?.trim().toLowerCase();
       const norm = normalizeName(text);
@@ -177,9 +221,17 @@ export class LocalApi implements AtlasApi {
         .filter((s) => s.visibility === 'public')
         .filter((s) => !q.category || s.category === q.category)
         .filter((s) => !text || s.normalized_name.includes(norm) || (s.address ?? '').toLowerCase().includes(text) || (s.parcel_address ?? '').toLowerCase().includes(text) || (s.region ?? '').includes(text))
-        .sort((a, b) => q.order==='recent'?b.created_at.localeCompare(a.created_at):a.name.localeCompare(b.name, 'ko'))
-        .slice(0, q.limit ?? 500)
-        .map((s) => this.directoryRow(db, s));
+        .map((s) => this.directoryRow(db, s))
+        .sort((a, b) =>
+          q.order === 'recent'
+            ? b.created_at.localeCompare(a.created_at)
+            : q.order === 'rating'
+              ? (b.avg_rating ?? -1) - (a.avg_rating ?? -1) || b.review_count - a.review_count || a.name.localeCompare(b.name, 'ko')
+              : q.order === 'reviews'
+                ? b.review_count - a.review_count || (b.public_review_count ?? 0) - (a.public_review_count ?? 0) || a.name.localeCompare(b.name, 'ko')
+                : a.name.localeCompare(b.name, 'ko'),
+        )
+        .slice(0, q.limit ?? 500);
     });
   }
 
@@ -367,26 +419,195 @@ export class LocalApi implements AtlasApi {
   }
 
   // ── reviews / reports ─────────────────────────────────────────────────────
-  async listReviews(saunaId: string) {
-    return this.query((db) =>
-      db.reviews
-        .filter((r) => r.sauna_id === saunaId && r.status === 'published')
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        .map((r) => ({ ...r, author: { display_name: db.profile.display_name } })),
-    );
+  private hasVisit(db: Db, saunaId: string): boolean {
+    const today = todayLocal();
+    return db.visits.some((v) => v.visit_date <= today && db.places.find((p) => p.id === v.user_place_id)?.sauna_id === saunaId);
+  }
+  private placeRating(db: Db, saunaId: string): number | null {
+    return db.places.find((p) => p.sauna_id === saunaId)?.rating ?? null;
+  }
+  private reviewView(db: Db, r: LocalReview): MyReview {
+    const sauna = db.saunas.find((s) => s.id === r.sauna_id);
+    return { ...r, rating: this.placeRating(db, r.sauna_id), visit_verified: this.hasVisit(db, r.sauna_id), sauna: sauna ? { id: sauna.id, name: sauna.name, category: sauna.category } : null };
+  }
+  private normalizeReviews(db: Db) {
+    // 이전 로컬 데이터(평점 필드가 있던 공개 평가)는 사용자가 직접 공개한 것이므로 공개 상태를 유지
+    db.reviews = db.reviews.map((r) => ({ ...r, is_rating_public: r.is_rating_public ?? true, is_review_public: r.is_review_public ?? Boolean(r.content) }));
+  }
+  private profileVisible(db: Db, username: string, preview: boolean): boolean {
+    const me = this.me(db);
+    if (!me.username || me.username !== username.trim().toLowerCase()) return false;
+    return preview || (db.privacy?.is_public === true && me.moderation_status === 'active');
+  }
+  private publicReviewOf(db: Db, r: LocalReview) {
+    return r.status === 'published' && this.hasVisit(db, r.sauna_id);
+  }
+  private hiddenPlace(db: Db, saunaId: string) {
+    return db.places.some((p) => p.sauna_id === saunaId && p.hidden_from_profile);
   }
 
-  async upsertReview(saunaId: string, rating: number, content: string | null) {
-    await this.write((db) => {
+  async listSaunaReviews(saunaId: string, sort: ReviewSort, offset: number, limit = 5) {
+    return this.query((db) => {
+      this.normalizeReviews(db);
+      const me = this.me(db);
+      const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+      const linkable = pv.is_public && me.moderation_status === 'active';
+      const rows = db.reviews
+        .filter((r) => r.sauna_id === saunaId && this.publicReviewOf(db, r))
+        .map((r) => {
+          const rating = r.is_rating_public ? this.placeRating(db, saunaId) : null;
+          return {
+            id: r.id, rating, content: r.is_review_public ? r.content : null, created_at: r.created_at, updated_at: r.updated_at,
+            author_name: me.display_name, author_avatar: me.avatar_key, author_username: linkable ? me.username : null,
+            author_collected: linkable && pv.show_visited_places ? this.collectedCount(db) : null, is_mine: true,
+          };
+        })
+        .filter((r) => r.rating != null || r.content != null)
+        .sort((a, b) =>
+          sort === 'rating_high'
+            ? (b.rating ?? -1) - (a.rating ?? -1) || b.updated_at.localeCompare(a.updated_at)
+            : sort === 'rating_low'
+              ? (a.rating ?? 99) - (b.rating ?? 99) || b.updated_at.localeCompare(a.updated_at)
+              : b.updated_at.localeCompare(a.updated_at),
+        );
+      return { items: rows.slice(offset, offset + limit), total: rows.length };
+    });
+  }
+
+  async getMyReview(saunaId: string) {
+    return this.query((db) => {
+      this.normalizeReviews(db);
       const r = db.reviews.find((x) => x.sauna_id === saunaId && x.user_id === LOCAL_USER.id);
-      if (r) Object.assign(r, { rating, content, updated_at: now() });
-      else db.reviews.push({ id: uuid(), sauna_id: saunaId, user_id: LOCAL_USER.id, rating, content, status: 'published', created_at: now(), updated_at: now() });
+      return r ? this.reviewView(db, r) : null;
+    });
+  }
+
+  async listMyReviews() {
+    return this.query((db) => {
+      this.normalizeReviews(db);
+      return db.reviews.map((r) => this.reviewView(db, r)).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    });
+  }
+
+  async saveMyReview(saunaId: string, input: ReviewInput) {
+    return this.write((db) => {
+      this.normalizeReviews(db);
+      const content = input.content?.trim() || null;
+      const r = db.reviews.find((x) => x.sauna_id === saunaId && x.user_id === LOCAL_USER.id);
+      const verified = this.hasVisit(db, saunaId);
+      if (r && r.content !== content && content && content.length > REVIEW_MAX) throw new ApiError('한줄평은 150자 이내로 작성해 주세요.', 'validation');
+      if (!r && content && content.length > REVIEW_MAX) throw new ApiError('한줄평은 150자 이내로 작성해 주세요.', 'validation');
+      const turningPublic = !r || r.content !== content || (input.is_rating_public && !r.is_rating_public) || (input.is_review_public && !r.is_review_public);
+      if (!verified && turningPublic) throw new ApiError('방문 완료 기록이 있는 목욕탕만 평가할 수 있습니다. 먼저 한탕 완료를 기록해 주세요.', 'validation');
+      if (r) {
+        Object.assign(r, { content, is_rating_public: input.is_rating_public, is_review_public: input.is_review_public, updated_at: now() });
+        return this.reviewView(db, r);
+      }
+      const row: LocalReview = { id: uuid(), sauna_id: saunaId, user_id: LOCAL_USER.id, content, is_rating_public: input.is_rating_public, is_review_public: input.is_review_public, status: 'published', created_at: now(), updated_at: now() };
+      db.reviews.push(row);
+      return this.reviewView(db, row);
     });
   }
 
   async deleteReview(id: string) {
     await this.write((db) => {
       db.reviews = db.reviews.filter((r) => r.id !== id);
+    });
+  }
+
+  // ── public profile (로컬 모드: 이 브라우저의 한 사용자만 존재) ─────────────────
+  private collectedCount(db: Db): number {
+    const today = todayLocal();
+    return new Set(
+      db.places
+        .filter((p) => p.sauna_id && !p.hidden_from_profile && db.saunas.some((s) => s.id === p.sauna_id && s.visibility === 'public') && db.visits.some((v) => v.user_place_id === p.id && v.visit_date <= today))
+        .map((p) => p.sauna_id),
+    ).size;
+  }
+  private visibleProfileReviews(db: Db) {
+    this.normalizeReviews(db);
+    return db.reviews.filter((r) => this.publicReviewOf(db, r) && r.is_review_public && r.content && !this.hiddenPlace(db, r.sauna_id) && db.saunas.some((s) => s.id === r.sauna_id && s.visibility === 'public'));
+  }
+
+  async getPublicProfile(username: string, preview = false): Promise<PublicProfile | null> {
+    return this.query((db) => {
+      if (!this.profileVisible(db, username, preview)) return null;
+      const me = this.me(db);
+      const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+      const today = todayLocal();
+      return {
+        id: me.id, username: me.username!, display_name: me.display_name, avatar_key: me.avatar_key, bio: me.bio, is_public: pv.is_public, is_me: true,
+        moderation_status: me.moderation_status, show_visited_places: pv.show_visited_places, show_place_visit_count: pv.show_place_visit_count,
+        show_ratings: pv.show_ratings, show_reviews: pv.show_reviews, show_public_floorplans: pv.show_public_floorplans,
+        total_visits: pv.show_total_visit_count ? db.visits.filter((v) => v.visit_date <= today && !db.places.find((p) => p.id === v.user_place_id)?.hidden_from_profile).length : null,
+        collected_count: pv.show_visited_places ? this.collectedCount(db) : null,
+        review_count: pv.show_reviews ? this.visibleProfileReviews(db).length : null,
+        plan_count: pv.show_public_floorplans ? db.publications.filter((p) => p.status === 'published' && !this.hiddenPlace(db, p.sauna_id)).length : null,
+      };
+    });
+  }
+
+  async listProfilePlaces(username: string, preview = false): Promise<ProfilePlace[]> {
+    return this.query((db) => {
+      const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+      if (!this.profileVisible(db, username, preview) || !pv.show_visited_places) return [];
+      this.normalizeReviews(db);
+      const today = todayLocal();
+      return db.places
+        .filter((p) => p.sauna_id && !p.hidden_from_profile)
+        .map((p) => ({ p, s: db.saunas.find((x) => x.id === p.sauna_id && x.visibility === 'public'), n: db.visits.filter((v) => v.user_place_id === p.id && v.visit_date <= today).length }))
+        .filter((x) => x.s && x.n > 0)
+        .map(({ p, s, n }) => {
+          const r = db.reviews.find((x) => x.sauna_id === s!.id);
+          return {
+            sauna_id: s!.id, name: s!.name, category: s!.category, region: s!.region, address: s!.address, latitude: s!.latitude, longitude: s!.longitude,
+            visit_count: pv.show_place_visit_count ? n : null,
+            rating: pv.show_ratings && r && r.status === 'published' && r.is_rating_public ? (p.rating ?? null) : null,
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+    });
+  }
+
+  async listProfileReviews(username: string, offset: number, preview = false) {
+    return this.query((db) => {
+      const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+      if (!this.profileVisible(db, username, preview) || !pv.show_reviews) return { items: [] as ProfileReview[], total: 0 };
+      const rows: ProfileReview[] = this.visibleProfileReviews(db)
+        .map((r) => {
+          const s = db.saunas.find((x) => x.id === r.sauna_id)!;
+          return { id: r.id, sauna_id: s.id, sauna_name: s.name, category: s.category, region: s.region, rating: pv.show_ratings && r.is_rating_public ? this.placeRating(db, s.id) : null, content: r.content!, created_at: r.created_at, updated_at: r.updated_at };
+        })
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+      return { items: rows.slice(offset, offset + 20), total: rows.length };
+    });
+  }
+
+  async listProfilePlans(username: string, preview = false): Promise<ProfilePlan[]> {
+    return this.query((db) => {
+      const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+      if (!this.profileVisible(db, username, preview) || !pv.show_public_floorplans) return [];
+      return db.publications
+        .filter((p) => p.status === 'published' && !this.hiddenPlace(db, p.sauna_id))
+        .map((p) => {
+          const s = db.saunas.find((x) => x.id === p.sauna_id && x.visibility === 'public');
+          return s ? { id: p.id, sauna_id: s.id, sauna_name: s.name, category: s.category, title: p.title, floor: p.floor, zone: p.zone, public_canvas_data: normalizePlan(p.public_canvas_data), published_at: p.published_at, created_at: p.created_at, like_count: p.like_count } : null;
+        })
+        .filter((x): x is ProfilePlan => x != null)
+        .sort((a, b) => b.published_at.localeCompare(a.published_at));
+    });
+  }
+
+  async searchProfiles(query: string, offset: number) {
+    return this.query((db) => {
+      const t = query.trim().toLowerCase();
+      const me = this.me(db);
+      const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+      const match = t.length >= 2 && me.username && pv.is_public && pv.is_searchable && me.moderation_status === 'active' && (me.username.startsWith(t) || me.display_name.toLowerCase().includes(t));
+      const items = match && offset === 0
+        ? [{ id: me.id, username: me.username!, display_name: me.display_name, avatar_key: me.avatar_key, bio: me.bio, collected_count: pv.show_visited_places ? this.collectedCount(db) : null, review_count: pv.show_reviews ? this.visibleProfileReviews(db).length : null }]
+        : [];
+      return { items, total: match ? 1 : 0 };
     });
   }
 
@@ -500,7 +721,7 @@ export class LocalApi implements AtlasApi {
   private checkVisitDate(date: string) {
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
-    if (date > todayLocal(tomorrow)) throw new ApiError('미래 날짜는 방문 예정으로 등록해 주세요.', 'validation');
+    if (date > todayLocal(tomorrow)) throw new ApiError('미래 날짜는 한탕 계획으로 등록해 주세요.', 'validation');
   }
 
   async createVisit(input: Parameters<AtlasApi['createVisit']>[0]) {
@@ -551,7 +772,7 @@ export class LocalApi implements AtlasApi {
     return this.write((db) => {
       const place = db.places.find((p) => p.id === input.user_place_id);
       if (!place) throw new ApiError('장소를 찾을 수 없습니다.', 'not_found');
-      if (db.wishlists.some((w) => w.user_place_id === place.id && w.status === 'planned')) throw new ApiError('이미 방문 예정에 있는 장소입니다.', 'conflict');
+      if (db.wishlists.some((w) => w.user_place_id === place.id && w.status === 'planned')) throw new ApiError('이미 한탕 계획에 있는 장소입니다.', 'conflict');
       const w: Wishlist = {
         id: uuid(),
         user_id: LOCAL_USER.id,
@@ -575,9 +796,9 @@ export class LocalApi implements AtlasApi {
   async updateWishlist(id: string, patch: Record<string, unknown>) {
     await this.write((db) => {
       const w = db.wishlists.find((x) => x.id === id);
-      if (!w) throw new ApiError('방문 예정을 찾을 수 없습니다.', 'not_found');
+      if (!w) throw new ApiError('한탕 계획을 찾을 수 없습니다.', 'not_found');
       if (patch.status === 'planned' && db.wishlists.some((x) => x.id !== id && x.user_place_id === w.user_place_id && x.status === 'planned')) {
-        throw new ApiError('이미 방문 예정에 있는 장소입니다.', 'conflict');
+        throw new ApiError('이미 한탕 계획에 있는 장소입니다.', 'conflict');
       }
       Object.assign(w, patch, { updated_at: now() });
     });
@@ -592,9 +813,9 @@ export class LocalApi implements AtlasApi {
   async completeWishlist(id: string, visitDate: string) {
     return this.write((db) => {
       const w = db.wishlists.find((x) => x.id === id);
-      if (!w) throw new ApiError('방문 예정을 찾을 수 없습니다.', 'not_found');
+      if (!w) throw new ApiError('한탕 계획을 찾을 수 없습니다.', 'not_found');
       if (w.status === 'completed' && w.completed_visit_id) return w.completed_visit_id;
-      if (w.status !== 'planned') throw new ApiError('진행 중인 방문 예정이 아닙니다.', 'validation');
+      if (w.status !== 'planned') throw new ApiError('진행 중인 한탕 계획이 아닙니다.', 'validation');
       this.checkVisitDate(visitDate);
       const place = db.places.find((p) => p.id === w.user_place_id)!;
       const v: Visit = {
@@ -742,7 +963,7 @@ export class LocalApi implements AtlasApi {
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       const limit = todayLocal(tomorrow);
-      for (const p of places) for (const v of p.visits) if (v.date > limit) throw new ApiError('미래 날짜는 방문 예정으로 등록해 주세요.', 'validation');
+      for (const p of places) for (const v of p.visits) if (v.date > limit) throw new ApiError('미래 날짜는 한탕 계획으로 등록해 주세요.', 'validation');
 
       let visits = 0;
       let planned = 0;
@@ -831,6 +1052,8 @@ export class LocalApi implements AtlasApi {
         } else if (r.target_type === 'review') {
           const rv = db.reviews.find((x) => x.id === r.target_id);
           if (rv) rv.status = hidden ? 'hidden' : 'published';
+        } else if (r.target_type === 'profile') {
+          if (r.target_id === db.profile.id) db.profile.moderation_status = hidden ? 'hidden' : 'active';
         } else {
           const s = db.saunas.find((x) => x.id === r.target_id);
           if (s) s.visibility = hidden ? 'hidden' : 'public';
@@ -856,6 +1079,17 @@ export class LocalApi implements AtlasApi {
           return { ...s, sauna: sauna ? { id: sauna.id, name: sauna.name } : null };
         }),
     );
+  }
+  async adminReportTarget(type: 'profile' | 'review', id: string) {
+    return this.query((db): Record<string, unknown> | null => {
+      if (type === 'profile') {
+        const me = this.me(db);
+        return id === me.id ? { display_name: me.display_name, username: me.username, bio: me.bio, status: me.moderation_status } : null;
+      }
+      const r = db.reviews.find((x) => x.id === id);
+      const s = r && db.saunas.find((x) => x.id === r.sauna_id);
+      return r ? { content: r.content, rating: this.placeRating(db, r.sauna_id), status: r.status, sauna_id: r.sauna_id, sauna_name: s?.name ?? '', author: db.profile.display_name } : null;
+    });
   }
   async resolveSuggestion(id: string, accept: boolean) {
     await this.write((db) => {

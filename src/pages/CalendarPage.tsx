@@ -95,7 +95,7 @@ export function CalendarPage() {
                   type="button"
                   role="gridcell"
                   aria-selected={selected === d}
-                  aria-label={`${Number(d.slice(8))}일${n ? `, 방문 ${n}회` : ''}${p ? `, 방문 예정 ${p}건` : ''}`}
+                  aria-label={`${Number(d.slice(8))}일${n ? `, 방문 ${n}회` : ''}${p ? `, 한탕 계획 ${p}건` : ''}`}
                   onClick={() => setSelected(selected === d ? null : d)}
                   data-testid={`day-${d}`}
                   data-visits={n}
@@ -107,7 +107,7 @@ export function CalendarPage() {
                     {n > 0 && (
                       <span className="grid h-4 min-w-4 place-items-center rounded-sm bg-danger px-1 text-[10px] font-semibold text-white num">{n > 1 ? n : '♨'}</span>
                     )}
-                    {p > 0 && <span className="size-3 rounded-full border-[1.5px] border-dashed border-wood" title="방문 예정" />}
+                    {p > 0 && <span className="size-3 rounded-full border-[1.5px] border-dashed border-wood" title="한탕 계획" />}
                   </span>
                 </button>
               );
@@ -118,7 +118,7 @@ export function CalendarPage() {
               <span className="size-3 rounded-sm bg-danger" /> 방문 완료
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-3 rounded-full border-[1.5px] border-dashed border-wood" /> 방문 예정
+              <span className="size-3 rounded-full border-[1.5px] border-dashed border-wood" /> 한탕 계획
             </span>
           </div>
 
@@ -162,10 +162,10 @@ export function CalendarPage() {
                     <li key={w.id} className="flex items-center justify-between gap-3 py-2.5">
                       <Link to={`/my/saunas/${w.user_place_id}`} className="min-w-0">
                         <span className="block truncate text-[14px] font-medium">{atlas.byPlaceId.get(w.user_place_id)?.name}</span>
-                        <span className="text-[12px] text-[#8a6a3a]">방문 예정{w.purpose ? ` · ${w.purpose}` : ''}</span>
+                        <span className="text-[12px] text-[#8a6a3a]">한탕 계획{w.purpose ? ` · ${w.purpose}` : ''}</span>
                       </Link>
                       <Link to="/my/wishlist" className="text-[13px] text-pine">
-                        방문 예정 보기
+                        한탕 계획 보기
                       </Link>
                     </li>
                   ))}
@@ -183,7 +183,7 @@ export function CalendarPage() {
             <Stat label="새로 간 곳" value={summary.newPlaces} />
             <Stat label="지출" value={summary.spendRecorded ? formatWon(summary.spend) : '—'} hint={summary.spendRecorded ? `${summary.spendRecorded}건 기록 기준` : '금액 기록 없음'} />
           </div>
-          <p className="mt-4 text-[12px] text-mute">방문 예정은 방문 횟수와 요약에 포함되지 않습니다.</p>
+          <p className="mt-4 text-[12px] text-mute">한탕 계획은 방문 횟수와 요약에 포함되지 않습니다.</p>
         </aside>
       </div>
     </div>

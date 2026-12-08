@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { House, BarChart3, CalendarDays, Compass, Download, LayoutGrid, Map as MapIcon, MapPinned, Plus, Settings, Shield, SquareDashed, User } from 'lucide-react';
+import { House, LayoutGrid, Plus, Shield, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
@@ -14,27 +14,32 @@ export function Logo({ className }: { className?: string }) {
   );
 }
 
-const MAIN_NAV = [
+/**
+ * 글로벌 내비게이션(Phase 1): 홈(발견) · 한탕 완료(기록 추가 행동) · 한탕 도감(수집) · MY(개인 아카이브).
+ * 전국한탕은 홈에 통합되었고, 회원증·탕 설계소·한탕 광장 탭은 두지 않습니다.
+ * MY 하위 기능(일지·계획·도면·결산·설정)은 MY 화면에서만 진입합니다.
+ */
+export const MAIN_NAV = [
   { to: '/', label: '홈', icon: House, end: true },
-  { to: '/explore', label: '전국한탕', icon: Compass },
   { to: '/visits/new', label: '한탕 완료', icon: Plus, primary: true },
   { to: '/my/collection', label: '한탕 도감', icon: LayoutGrid },
-  { to: '/my', label: 'MY', icon: User, end: true },
+  { to: '/my', label: 'MY', icon: User },
 ];
 
-const MY_SUB = [
-  { to: '/my/wishlist', label: '한탕 계획', icon: CalendarDays },
-  { to: '/my/map', label: '나의 한탕 지도', icon: MapIcon },
-  { to: '/my/calendar', label: '한탕 일지', icon: CalendarDays },
-  { to: '/my/statistics', label: '한탕 결산', icon: BarChart3 },
-  { to: '/my/plans', label: '나의 탕 도면', icon: SquareDashed },
-  { to: '/my/import', label: '데이터 가져오기', icon: Download },
-  { to: '/my/locations', label: '미확인 장소 위치 등록', icon: MapPinned },
-  { to: '/my/settings', label: '설정', icon: Settings },
-];
+/** PC 순서: 홈 · 한탕 도감 · 한탕 완료 · MY */
+const PC_NAV = [MAIN_NAV[0], MAIN_NAV[2], MAIN_NAV[1], MAIN_NAV[3]];
+
+/** 도감 영역(도감·개인 지도)은 도감 탭, 나머지 /my 하위와 공개 프로필 편집은 MY 탭 */
+function activeTab(pathname: string): string {
+  if (pathname === '/' || pathname.startsWith('/explore')) return '/';
+  if (pathname.startsWith('/visits/')) return '/visits/new';
+  if (pathname.startsWith('/my/collection') || pathname.startsWith('/my/map')) return '/my/collection';
+  if (pathname.startsWith('/my') || pathname.startsWith('/editor') || pathname.startsWith('/admin')) return '/my';
+  return '';
+}
 
 export function HomeHeader() {
-  return <header className="home-header"><NavLink className="home-logo" to="/" aria-label="한탕주의보 홈"><Logo/></NavLink><nav className="home-global-nav" aria-label="주 메뉴">{MAIN_NAV.map(n=><NavLink key={n.to} to={n.to} end={n.end}>{n.label}</NavLink>)}</nav></header>;
+  return <header className="home-header"><NavLink className="home-logo" to="/" aria-label="한탕주의보 홈"><Logo/></NavLink><nav className="home-global-nav" aria-label="주 메뉴">{PC_NAV.map(n=><NavLink key={n.to} to={n.to} end={n.end} className={()=>activeTab(location.pathname)===n.to?'active':''}>{n.label}</NavLink>)}</nav></header>;
 }
 
 function useIsAdmin() {
@@ -55,7 +60,7 @@ export function AppShell() {
   const location = useLocation();
   const isAdmin = useIsAdmin();
   const user = useAuth((s) => s.user);
-  const myActive = location.pathname === '/my' || MY_SUB.some((s) => location.pathname.startsWith(s.to)) || location.pathname.startsWith('/my/wishlist') || location.pathname.startsWith('/my/saunas');
+  const current = activeTab(location.pathname);
 
   return (
     <div className="flex h-dvh flex-col lg:flex-row">
@@ -65,18 +70,19 @@ export function AppShell() {
           <NavLink to="/" aria-label="한탕주의보 홈">
             <Logo />
           </NavLink>
-          <p className="mt-2 text-[12px] leading-relaxed text-mute">나의 사우나를 기록하고, 새로운 사우나를 발견하다.</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-mute">건전한 한탕주의를 지향합니다.</p>
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="주 메뉴">
-          {MAIN_NAV.map((n) => (
+          {PC_NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
-              className={({ isActive }) =>
+              aria-current={!n.primary && current === n.to ? 'page' : undefined}
+              className={() =>
                 cn(
                   'flex h-10 items-center gap-3 rounded-md px-3 text-[14px]',
-                  n.primary ? 'my-2 bg-danger font-medium text-white hover:bg-pine-deep' : isActive || (n.to === '/my' && myActive && location.pathname === '/my') ? 'bg-pine-soft font-medium text-pine-deep' : 'text-ink hover:bg-ink/5',
+                  n.primary ? 'my-2 bg-danger font-medium text-white hover:bg-pine-deep' : current === n.to ? 'bg-pine-soft font-medium text-pine-deep' : 'text-ink hover:bg-ink/5',
                 )
               }
             >
@@ -84,19 +90,13 @@ export function AppShell() {
               {n.primary ? '한탕 완료' : n.label}
             </NavLink>
           ))}
-          <div className="mt-4 border-t border-line pt-3">
-            {MY_SUB.map((n) => (
-              <NavLink key={n.to} to={n.to} className={({ isActive }) => cn('flex h-9 items-center gap-3 rounded-md px-3 text-[13px]', isActive ? 'bg-pine-soft font-medium text-pine-deep' : 'text-mute hover:bg-ink/5 hover:text-ink')}>
-                <n.icon className="size-4" strokeWidth={1.75} />
-                {n.label}
-              </NavLink>
-            ))}
-            {isAdmin && (
+          {isAdmin && (<div className="mt-4 border-t border-line pt-3">
+            {(
               <NavLink to="/admin/reports" className={({ isActive }) => cn('flex h-9 items-center gap-3 rounded-md px-3 text-[13px]', isActive ? 'bg-pine-soft font-medium text-pine-deep' : 'text-mute hover:bg-ink/5 hover:text-ink')}>
                 <Shield className="size-4" strokeWidth={1.75} /> 신고 관리
               </NavLink>
             )}
-          </div>
+          </div>)}
         </nav>
         <div className="border-t border-line px-5 py-3 text-[12px] text-mute">
           {config.mode === 'local' ? '로컬 체험 모드' : user ? user.email : <NavLink to="/auth/login" className="text-pine">로그인</NavLink>}
@@ -112,17 +112,15 @@ export function AppShell() {
 
       {/* mobile bottom nav */}
       <nav className="safe-bottom relative z-40 shrink-0 border-t border-line bg-surface/97 backdrop-blur lg:hidden" aria-label="주 메뉴">
-        <ul className="mx-auto grid h-[60px] max-w-lg grid-cols-5">
+        <ul className="mx-auto grid h-[60px] max-w-lg grid-cols-4">
           {MAIN_NAV.map((n) => (
             <li key={n.to} className="flex">
               <NavLink
                 to={n.to}
                 end={n.end}
                 aria-label={n.label}
-                className={({ isActive }) => {
-                  const active = n.to === '/my' ? myActive : isActive;
-                  return cn('flex flex-1 flex-col items-center justify-center gap-1 text-[11px]', n.primary ? 'text-ink' : active ? 'font-medium text-pine-deep' : 'text-mute');
-                }}
+                aria-current={!n.primary && current === n.to ? 'page' : undefined}
+                className={() => cn('flex min-h-11 flex-1 flex-col items-center justify-center gap-1 text-[11px]', n.primary ? 'text-ink' : current === n.to ? 'font-medium text-pine-deep' : 'text-mute')}
               >
                 {n.primary ? (
                   <span className="grid size-11 place-items-center rounded-full bg-[#EC2735] text-white">

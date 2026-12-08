@@ -9,6 +9,7 @@ import { isValidISODate } from '@/lib/domain/dates';
 import { PlacePicker, resolvePlaceChoice, type PlaceChoice } from '@/components/PlacePicker';
 import { Button, ButtonLink, ConfirmDialog, ErrorState, Field, IconButton, Input, LoadingBlock, Notice, Segmented, Textarea } from '@/components/ui';
 import type { Visit } from '@/lib/types';
+import { MyReviewEditor } from '@/components/social/Reviews';
 
 interface FormState {
   date: string;
@@ -105,7 +106,7 @@ export function VisitFormPage() {
       return { placeId, kind: 'visit' as const, visit: v };
     },
     {
-      success: (r) => (editing ? '방문 기록을 수정했습니다.' : r.kind === 'planned' ? '방문 예정으로 저장했습니다.' : '방문을 기록했습니다.'),
+      success: (r) => (editing ? '방문 기록을 수정했습니다.' : r.kind === 'planned' ? '한탕 계획으로 저장했습니다.' : '방문을 기록했습니다.'),
       onSuccess: (r) => {
         if (editing) navigate(`/my/saunas/${r.placeId}`, { replace: true });
         else setSaved({ placeId: r.placeId, kind: r.kind });
@@ -164,7 +165,7 @@ export function VisitFormPage() {
         {isFuture && !editing && (
           <Notice tone="warn">
             <CalendarClock className="mr-1 inline size-4" />
-            오늘 이후 날짜는 방문 완료로 집계하지 않고 <b>방문 예정</b>으로 저장합니다.
+            오늘 이후 날짜는 방문 완료로 집계하지 않고 <b>한탕 계획</b>으로 저장합니다.
           </Notice>
         )}
         {isFuture && editing && <Notice tone="error">완료된 방문의 날짜를 미래로 바꿀 수 없습니다.</Notice>}
@@ -239,6 +240,8 @@ function AfterSave({ placeId, kind, form, onAnother }: { form: FormState; placeI
     return visits.length ? Math.max(...[...visitOrdinals(visits).values()]) : null;
   }, [atlas, s, placeId]);
   const plan = s?.plans[0];
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewDone, setReviewDone] = useState(false);
   return (
     <div className="visit-ticket mx-auto flex max-w-md flex-col items-center px-6 pt-16 pb-10 text-center" data-testid="visit-saved">
       <span className="grid size-12 place-items-center rounded-full bg-pine text-white">
@@ -252,6 +255,19 @@ function AfterSave({ placeId, kind, form, onAnother }: { form: FormState; placeI
           {s.name}
           {kind === 'visit' && ord && <span className="num"> · {ord}번째 방문</span>}
         </p>
+      )}
+      {kind === 'visit' && s?.sauna && (
+        <div className="mt-6 w-full text-left" data-testid="after-review">
+          {reviewDone ? (
+            <p className="text-center text-[13px] text-mute">평점·한줄평을 저장했습니다.</p>
+          ) : reviewOpen ? (
+            <MyReviewEditor saunaId={s.sauna.id} summary={s} compact onDone={() => (setReviewOpen(false), setReviewDone(true))} />
+          ) : (
+            <Button block onClick={() => setReviewOpen(true)} data-testid="after-review-open">
+              평점·한줄평 남기기 (선택)
+            </Button>
+          )}
+        </div>
       )}
       {kind === 'visit' && (
         <div className="mt-8 w-full space-y-2">

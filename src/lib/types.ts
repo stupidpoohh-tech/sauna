@@ -69,10 +69,13 @@ export interface SaunaDirectoryRow extends Sauna {
   public_plan_count: number;
   review_count: number;
   avg_rating: number | null;
+  /** 공개 한줄평 수 */
+  public_review_count?: number;
 }
 
 export interface UserPlace {
   rating?: number | null;
+  hidden_from_profile?: boolean;
   id: string;
   user_id: string;
   sauna_id: string | null;
@@ -177,13 +180,14 @@ export interface Review {
   author?: { display_name: string } | null;
 }
 
-export type ReportTarget = 'publication' | 'review' | 'sauna';
+export type ReportTarget = 'publication' | 'review' | 'sauna' | 'profile';
 export const REPORT_REASONS = {
-  inaccurate: '실제와 다른 정보',
-  privacy: '개인정보 포함',
+  abuse: '욕설·비방',
+  inaccurate: '허위·실제와 다른 정보',
+  privacy: '개인정보 노출',
   security: '보안 관련 세부 정보 포함',
-  inappropriate: '부적절한 내용',
-  spam: '스팸·광고',
+  inappropriate: '부적절한 콘텐츠',
+  spam: '광고·홍보',
   closed: '폐업·이전',
   duplicate: '중복 등록',
   other: '기타',

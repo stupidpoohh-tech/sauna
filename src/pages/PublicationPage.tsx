@@ -35,7 +35,7 @@ export function PublicationPage() {
   if (q.error) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const p = q.data;
   if (!p || (p.status !== 'published' && p.author_id !== user?.id))
-    return <EmptyState title="공개 평면도를 찾을 수 없습니다" body="작성자가 공개를 취소했거나 비공개 처리된 평면도입니다." action={<Button onClick={() => navigate('/explore')}>탐색으로</Button>} />;
+    return <EmptyState title="공개 평면도를 찾을 수 없습니다" body="작성자가 공개를 취소했거나 비공개 처리된 평면도입니다." action={<Button onClick={() => navigate('/')}>홈으로</Button>} />;
 
   const isLiked = liked.data?.has(p.id) ?? false;
   const facilities = facilitySummary(p.public_canvas_data.objects);

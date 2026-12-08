@@ -27,7 +27,7 @@ function markerEl(p: MapPoint, variant: 'public' | 'personal', selected: boolean
   el.dataset.outline = String(personal && (visits === 0 || p.planned));
   el.dataset.planned = String(personal && Boolean(p.planned));
   el.title = p.title;
-  el.setAttribute('aria-label', [p.title, personal && visits > 0 && `방문 ${visits}회`, personal && p.planned && '방문 예정', personal && p.favorite && '즐겨찾기'].filter(Boolean).join(', '));
+  el.setAttribute('aria-label', [p.title, personal && visits > 0 && `방문 ${visits}회`, personal && p.planned && '한탕 계획', personal && p.favorite && '즐겨찾기'].filter(Boolean).join(', '));
   const symbol = document.createElement('span');
   symbol.className = 'atlas-bath-symbol';
   symbol.setAttribute('aria-hidden', 'true');
@@ -69,6 +69,7 @@ export function AtlasMap({
   fitKey,
   onPick,
   className,
+  cooperative = false,
 }: {
   points: MapPoint[];
   variant: 'public' | 'personal';
@@ -78,6 +79,8 @@ export function AtlasMap({
   fitKey?: string;
   onPick?: (point: { lng: number; lat: number }) => void;
   className?: string;
+  /** 페이지 스크롤 안에 넣은 지도(두 손가락으로 조작). 전체화면에서는 false로 바꿉니다. */
+  cooperative?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<AtlasController | null>(null);
@@ -89,7 +92,7 @@ export function AtlasMap({
 
   useEffect(() => {
     const controller = new AbortController();
-    createAtlasMap(box.current!, controller.signal, point => { selection.current(null); pick.current?.(point); })
+    createAtlasMap(box.current!, controller.signal, point => { selection.current(null); pick.current?.(point); }, { cooperative })
       .then(instance => {
         if (!controller.signal.aborted) {
           map.current = instance;
@@ -98,8 +101,10 @@ export function AtlasMap({
       })
       .catch(() => { if (!controller.signal.aborted) setStatus('error'); });
     return () => { controller.abort(); map.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { onStatus?.(status); }, [status, onStatus]);
+  useEffect(() => { if (status === 'ready') map.current?.setCooperative(cooperative); }, [cooperative, status]);
   useEffect(() => {
     if (status !== 'ready') return;
     return map.current?.markers(points, p => markerEl(p, variant, p.id === selectedId, () => selection.current(p.id)));
@@ -123,7 +128,7 @@ export function AtlasMap({
   };
   return (
     <div className={`relative h-full w-full bg-[#F8F3E5] ${className ?? ''}`}>
-      <div ref={box} className="absolute inset-0" style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />
+      <div ref={box} className="absolute inset-0" style={{ position: 'absolute', inset: 0, touchAction: cooperative ? undefined : 'none' }} />
       {status === 'loading' && (
         <div className="absolute inset-0 grid place-items-center">
           <Spinner />
