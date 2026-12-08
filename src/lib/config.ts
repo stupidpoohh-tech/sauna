@@ -6,7 +6,7 @@ const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | unde
  * 다른 주소로 바꾸거나(`/api/address` 기본) `none`으로 끌 수 있습니다.
  */
 const addressApiRaw = (import.meta.env.VITE_ADDRESS_API_BASE as string | undefined)?.trim() || '/api/address';
-const localAllowed = (import.meta.env.VITE_ENABLE_LOCAL_MODE as string | undefined)?.trim() !== 'false';
+const localAllowed = true;
 
 export type BackendMode = 'supabase' | 'local' | 'unconfigured';
 
