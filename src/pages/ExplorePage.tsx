@@ -1,7 +1,8 @@
+import { BathSprite } from '@/components/BathSprite';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { List, Map as MapIcon, Plus, Search, SquareDashed, X } from 'lucide-react';
+import { List, Map as MapIcon, Plus, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { CATEGORIES, CATEGORY_LABEL, type Category, type SaunaDirectoryRow } from '@/lib/types';
 import type { KakaoStatus } from '@/lib/kakao/kakao';
@@ -58,10 +59,10 @@ export function ExplorePage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="bath-heading"><img src="/brand-logo.png" alt="한탕주의보" /><p>사우나·목욕탕 방문 기록 &amp; 아카이브</p></header>
+      <header className="bath-heading"><img src="/brand-logo.png" alt="한탕주의보" /><p>사우나·목욕탕 방문 기록 &amp; 아카이브</p><BathSprite name="bathhouse" size={104} className="ml-auto" /></header>
       <div className="z-10 border-b border-line bg-surface/95 px-4 pt-3 pb-2 backdrop-blur lg:px-8 lg:pt-6">
         <div className="mb-3 flex items-center justify-between lg:hidden">
-          <Logo />
+          <div className="flex items-center gap-2"><Logo /><BathSprite name="mascot" size={48} /></div>
           <ButtonLink to="/saunas/new" size="sm" variant="ghost">
             <Plus className="size-4" /> 사우나 등록
           </ButtonLink>
@@ -150,7 +151,7 @@ export function ExplorePage() {
               <EmptyState title="검색 결과가 없습니다" body="다른 이름이나 지역으로 찾아보거나, 아직 없는 곳이라면 직접 등록해 주세요." action={<ButtonLink to="/saunas/new" variant="primary">사우나 등록</ButtonLink>} />
             ) : (
               <EmptyState
-                icon={<SquareDashed className="size-8" strokeWidth={1.25} />}
+                icon={<BathSprite name="mascot" size={112} />}
                 title="아직 등록된 사우나가 없습니다"
                 body="다녀온 사우나를 처음으로 등록해 보세요. 등록된 곳은 모든 사용자가 탐색할 수 있습니다."
                 action={<ButtonLink to="/saunas/new" variant="primary">사우나 등록</ButtonLink>}

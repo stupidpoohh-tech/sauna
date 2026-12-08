@@ -122,3 +122,8 @@
 .bath-heading img { width: 250px; height: 84px; object-fit: contain; }
 .bath-heading p { color: #174578; font-size: 13px; font-weight: 600; }
 @media(max-width:1023px) { .creator-footer { margin-bottom: calc(64px + env(safe-area-inset-bottom)); } .bath-heading { display:none; } .brand-logo { width:164px; height:52px; } }
+
+.bath-sprite { flex-shrink: 0; overflow: hidden; mix-blend-mode: multiply; pointer-events: none; }
+.bath-heading .bath-sprite { width: 104px; height: 84px; }
+.archive-welcome { display: flex; align-items: center; padding-left: 24px; }
+@media (max-width: 380px) { .brand-logo { width: 142px; } }

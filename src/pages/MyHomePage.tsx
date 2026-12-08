@@ -1,3 +1,4 @@
+import { BathSprite } from '@/components/BathSprite';
 /** /my — personal hub (mobile entry point to calendar, statistics, plans, import and settings). */
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -41,7 +42,7 @@ export function MyHomePage() {
 
   return (
     <div className="mx-auto max-w-3xl pb-12">
-      <PageHeader eyebrow="My Atlas" title={profile.data?.display_name ? `${profile.data.display_name}님의 아틀라스` : '나의 아틀라스'} />
+      <div className="archive-welcome"><BathSprite name="resting" size={88} /><PageHeader eyebrow="My Atlas" title={profile.data?.display_name ? `${profile.data.display_name}님의 아틀라스` : '나의 아틀라스'} /></div>
       <div className="grid grid-cols-3 gap-4 px-5 lg:px-8" data-testid="my-summary">
         <Stat label="총 방문" value={stats.totalVisits} testId="my-total-visits" />
         <Stat label="방문한 장소" value={stats.totalPlaces} testId="my-total-places" />
