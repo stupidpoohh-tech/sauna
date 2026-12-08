@@ -60,30 +60,10 @@ export function MyMapPage() {
   const regions = [...new Set(atlas.summaries.map((s) => provinceOf(s.region)).filter(Boolean) as string[])].sort();
   const activeFilters = (f.period !== 'all' ? 1 : 0) + (f.region ? 1 : 0) + (f.category ? 1 : 0) + (f.show !== 'all' ? 1 : 0) + (f.plan !== 'any' ? 1 : 0);
 
-  if (atlas.summaries.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center px-6">
-        <EmptyState
-          title="아직 기록이 없습니다"
-          body="다녀온 사우나를 기록하면 이 지도가 방문 횟수만큼 채워집니다. 예전에 메모해 둔 기록이 있다면 한 번에 가져올 수도 있습니다."
-          action={
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <ButtonLink to="/visits/new" variant="primary">
-                <Plus className="size-4" /> 첫 방문 기록하기
-              </ButtonLink>
-              <ButtonLink to="/my/import">기존 기록 가져오기</ButtonLink>
-              <ButtonLink to="/explore" variant="ghost">
-                사우나 탐색
-              </ButtonLink>
-            </div>
-          }
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="flex h-full flex-col">
+      {atlas.summaries.length === 0 && <div className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm"><span>아직 기록이 없습니다</span><ButtonLink to="/visits/new" size="sm"><Plus className="size-4" /> 첫 방문 기록하기</ButtonLink><ButtonLink to="/my/import" size="sm">기존 기록 가져오기</ButtonLink><ButtonLink to="/explore" size="sm">사우나 탐색</ButtonLink></div>}
       <div className="border-b border-line bg-surface px-4 pt-3 pb-3 lg:px-8 lg:pt-6">
         <div className="flex items-end justify-between gap-3">
           <div className="grid flex-1 grid-cols-4 gap-3" data-testid="my-summary">

@@ -122,7 +122,7 @@ export function AtlasMap({
   };
   return (
     <div className={`relative h-full w-full bg-[#e9ece6] ${className ?? ''}`}>
-      <div ref={box} className="absolute inset-0" style={{ touchAction: 'none' }} />
+      <div ref={box} className="absolute inset-0" style={{ position: 'absolute', inset: 0, touchAction: 'none' }} />
       {status === 'loading' && (
         <div className="absolute inset-0 grid place-items-center">
           <Spinner />
