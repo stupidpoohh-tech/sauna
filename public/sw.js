@@ -3,7 +3,7 @@
  * - Built assets (/assets/*, hashed) : cache first.
  * - Never caches API traffic (Supabase, /api/address/*, map tiles) — personal data stays network-only.
  */
-const VERSION = 'v3';
+const VERSION = 'v4'; // v4: 없는 파일 대신 받은 HTML을 /assets/ 캐시에 넣지 않음(이전 캐시 정리)
 const SHELL = `sauna-atlas-shell-${VERSION}`;
 const ASSETS = `sauna-atlas-assets-${VERSION}`;
 
@@ -46,7 +46,8 @@ self.addEventListener('fetch', (event) => {
         (hit) =>
           hit ||
           fetch(req).then((res) => {
-            if (res.ok) {
+            // 없는 파일 요청에는 사이트가 index.html(200)을 돌려줄 수 있으므로 HTML은 캐시하지 않습니다.
+            if (res.ok && !(res.headers.get('content-type') ?? '').includes('text/html')) {
               const copy = res.clone();
               caches.open(ASSETS).then((c) => c.put(req, copy));
             }

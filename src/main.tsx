@@ -1,6 +1,6 @@
 import { StrictMode, Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation, useRouteError } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
 import './social.css';
@@ -37,10 +37,11 @@ import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { NotFoundPage, SetupRequiredPage } from '@/pages/MiscPages';
 import { TopicPage } from '@/pages/TopicPage';
 import './desktop.css';
+import { importWithReload, isChunkLoadError, reloadOnce } from '@/lib/app/chunkReload';
 
-const EditorPage = lazy(() => import('@/pages/EditorPage').then((m) => ({ default: m.EditorPage })));
-const AdminAnalyticsPage = lazy(() => import('@/pages/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
-const StatisticsPage = lazy(() => import('@/pages/StatisticsPage').then((m) => ({ default: m.StatisticsPage })));
+const EditorPage = lazy(importWithReload(() => import('@/pages/EditorPage').then((m) => ({ default: m.EditorPage }))));
+const AdminAnalyticsPage = lazy(importWithReload(() => import('@/pages/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage }))));
+const StatisticsPage = lazy(importWithReload(() => import('@/pages/StatisticsPage').then((m) => ({ default: m.StatisticsPage }))));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -97,6 +98,29 @@ function PageTracker() {
   return null;
 }
 
+/** 화면 오류: 새 버전 배포로 이전 파일을 못 받은 경우 새로고침을 안내합니다(원시 오류 대신). */
+function RouteError() {
+  const err = useRouteError();
+  const chunk = isChunkLoadError(err);
+  useEffect(() => {
+    if (chunk) reloadOnce();
+  }, [chunk]);
+  return (
+    <div className="mx-auto max-w-md px-5 py-16 text-center" data-testid="route-error" data-kind={chunk ? 'chunk' : 'other'}>
+      <h1 className="text-[18px] font-bold">{chunk ? '새 버전이 배포되었습니다' : '화면을 여는 중 문제가 생겼습니다'}</h1>
+      <p className="mt-2 text-[14px] text-mute">{chunk ? '이전 버전의 파일을 불러오지 못했습니다. 새로고침하면 최신 버전으로 열립니다.' : '새로고침해도 계속되면 잠시 후 다시 시도해 주세요.'}</p>
+      <div className="mt-6 flex justify-center gap-2">
+        <button type="button" className="rounded-xl bg-ink px-4 py-2.5 text-[14px] font-semibold text-white" onClick={() => window.location.reload()}>
+          새로고침
+        </button>
+        <a href="/" className="rounded-xl border border-line px-4 py-2.5 text-[14px] font-semibold">
+          홈으로
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function Root() {
   return (
     <>
@@ -110,6 +134,7 @@ function Root() {
 const router = createBrowserRouter([
   {
     element: <Root />,
+    errorElement: <RouteError />,
     children: [
       // Full-screen editor (outside the app shell)
       { path: '/editor/:planId', element: auth(lazyPage(<EditorPage />)) },
@@ -174,6 +199,11 @@ root.render(
     )}
   </StrictMode>,
 );
+
+// Vite가 미리 불러오는 파일(CSS·공통 청크)을 못 받은 경우에도 한 번 새로고침합니다.
+window.addEventListener('vite:preloadError', (e) => {
+  if (reloadOnce()) e.preventDefault();
+});
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

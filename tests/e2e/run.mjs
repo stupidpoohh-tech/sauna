@@ -415,6 +415,40 @@ await scenario('저장 실패 — "저장됨"을 표시하지 않고 복구 후 
   check('복구 후 저장', (await db()).plans.find((x) => x.id === planId).canvas_data.objects.length, 16);
 });
 
+await scenario('배포 후 이전 파일 없음 — 도면 편집기 자동 새로고침·안내', async () => {
+  // 새 배포로 이전 청크가 지워지면 사이트는 index.html(200, text/html)을 돌려줍니다. 그 상황을 흉내 냅니다.
+  // 서비스 워커 캐시가 가로채지 않도록 별도 컨텍스트(서비스 워커 차단)에 현재 로그인·데이터를 옮깁니다.
+  const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', storageState: await ctx.storageState() });
+  await c2.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());
+  const p2 = await c2.newPage();
+  const errs = [];
+  p2.on('pageerror', (e) => errs.push(e.message));
+  let hits = 0;
+  let failTimes = 1;
+  await p2.route(/\/assets\/EditorPage-[^/]+\.js$/, async (r) => {
+    hits++;
+    if (hits <= failTimes) return r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><html></html>' });
+    return r.continue();
+  });
+  await p2.goto(BASE + '/');
+  await p2.waitForLoadState('networkidle');
+  await p2.goto(BASE + `/editor/${planId}`);
+  await p2.waitForSelector('[data-testid="editor-canvas"]', { timeout: 15000 });
+  check('이전 파일 실패 → 한 번 새로고침 후 편집기 열림', hits, 2);
+  // 계속 실패하면 원시 오류 대신 안내 화면(무한 새로고침 없음)
+  hits = 0;
+  failTimes = 99;
+  await p2.goto(BASE + '/');
+  await p2.waitForLoadState('networkidle');
+  await p2.goto(BASE + `/editor/${planId}`);
+  await p2.waitForSelector('[data-testid="route-error"]', { timeout: 15000 });
+  check('반복 실패 시 새로고침 안내 화면', await p2.getAttribute('[data-testid="route-error"]', 'data-kind'), 'chunk');
+  await p2.waitForTimeout(1500);
+  checkTrue('반복 실패 시 무한 새로고침 없음', hits <= 2, hits);
+  checkTrue('원시 오류 문구 노출 없음', !(await p2.locator('body').innerText()).includes('Unexpected Application Error'), null);
+  await c2.close();
+});
+
 await scenario('여러 층 평면도와 컬렉션 썸네일', async () => {
   await go(`/editor/${planId}`);
   await page.waitForSelector('[data-testid="editor-canvas"]');
@@ -646,8 +680,8 @@ await scenario('주소 API 미설정·결과 없음·변환 실패 구분, 지�
   check('등록과 함께 운영시간 7개 요일 저장', (d.info[s1.id]?.hours ?? []).filter((h) => h.status === 'open' && h.opens_at?.startsWith('06:00')).length, 7);
   check('등록과 함께 요금 저장(대표 요금)', (d.info[s1.id]?.prices ?? []).map((p) => [p.name, p.amount, p.is_representative]), [['기본 목욕료', 11000, true]]);
   check('자유 텍스트 요금·운영시간은 비움', [s1?.admission_fee ?? null, s1?.opening_hours ?? null], [null, null]);
-  await page.waitForLoadState('networkidle');
-  checkTrue('상세 화면에 구조화 정보 표시', (await page.locator('main').innerText()).includes('11,000'), null);
+  const shown = await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('11,000'), null, { timeout: 8000 }).then(() => true, () => false);
+  checkTrue('상세 화면에 구조화 정보 표시', shown, null);
 
   // 결과 없음 / 호출 한도 / 좌표 변환 실패
   await mockAddressApi({ coord: 'fail' });
