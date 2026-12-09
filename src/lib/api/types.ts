@@ -179,6 +179,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly code: 'auth' | 'forbidden' | 'not_found' | 'conflict' | 'validation' | 'network' | 'unknown' = 'unknown',
+    /** 서버 원문(오류 코드·메시지). 화면에 작게 표시해 원인 확인에 씁니다. 비밀 값은 담기지 않습니다. */
+    public readonly detail?: string,
   ) {
     super(message);
   }

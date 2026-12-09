@@ -8,6 +8,14 @@ import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type Sessi
 import type { HoursRow, MenuRow, PlaceInfoPayload, PlaceRevision, PriceRow, SaveResult } from '../placeInfo';
 
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
+  const base = mapApiError(e);
+  if (!e || base.detail) return base;
+  const code = (e as PostgrestError).code ?? '';
+  const detail = [code, e.message].filter(Boolean).join(' · ').slice(0, 200);
+  return new ApiError(base.message, base.code, detail || undefined);
+}
+
+function mapApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
   if (!e) return new ApiError('알 수 없는 오류가 발생했습니다.');
   const msg = e.message ?? '';
   const code = (e as PostgrestError).code ?? '';

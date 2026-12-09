@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type I
 import { Link } from 'react-router';
 import { AlertCircle, Loader2, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { ApiError } from '@/lib/api/types';
 
 // ── Button ────────────────────────────────────────────────────────────────
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'quiet';
@@ -232,6 +233,11 @@ export function ErrorState({ error, onRetry, className }: { error: unknown; onRe
       <AlertCircle className="mb-3 size-6 text-danger" />
       <p className="text-[15px] font-medium">불러오지 못했습니다</p>
       <p className="mt-1 text-[13px] text-mute">{msg}</p>
+      {error instanceof ApiError && error.detail && (
+        <p className="mt-1 max-w-full break-all text-[11px] text-mute/80" data-testid="error-detail">
+          오류 코드: {error.detail}
+        </p>
+      )}
       {onRetry && (
         <Button className="mt-4" size="sm" onClick={onRetry}>
           다시 시도
