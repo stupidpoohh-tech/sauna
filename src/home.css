@@ -2,7 +2,7 @@
 .home-header{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;padding:6px 0 10px;gap:0}
 .home-logo{display:flex;align-items:center;justify-content:center;height:52px}.home-header .brand-logo{width:156px;height:52px;object-fit:contain}
 .home-global-nav{display:flex;justify-content:center;gap:32px;font-size:13px;min-height:36px;align-items:center}.home-global-nav a{padding:8px 4px}.home-global-nav .active{color:#075bb5;font-weight:700}
-.home-hero{height:220px;border-radius:12px;overflow:hidden;background:#b5e6f5 url('/brand/home-landscape.jpg') center 53%/cover no-repeat;display:flex;align-items:center}
+.home-hero{aspect-ratio:1536/658;border-radius:12px;overflow:hidden;background:#b5e6f5 url('/brand/home-landscape.jpg') center/cover no-repeat;display:flex;align-items:center}
 .home-hero-copy{padding:24px 36px;color:#103b73}.home-hero-copy p{font-size:13px;line-height:1.4}.home-hero-copy h1{font-size:46px;font-weight:850;letter-spacing:-.045em;line-height:1.06;margin:10px 0}.home-hero-copy em{font-style:normal;color:#ec2735}.home-mobile-break{display:none}
 .home-search{display:flex;align-items:center;height:48px;border:1px solid #b3c9dc;border-radius:11px;margin:0 auto;max-width:720px;background:white;padding-right:12px}.home-search button{width:46px;height:46px;display:grid;place-items:center;flex:none;color:#075bb5}.home-search input{width:100%;min-width:0;font-size:14px;color:#24364a;outline:none;background:transparent}.home-search input::placeholder{color:#73859a}.home-search:focus-within{outline:2px solid #dceef8;border-color:#075bb5}
 .home-personal{display:grid;grid-template-columns:5fr 7fr;gap:24px;align-items:start}
@@ -16,6 +16,17 @@
 .home-discovery{margin-top:24px}.home-discovery>h2{margin-bottom:12px}.home-place-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.home-place-card{min-width:0;border-radius:10px;overflow:hidden}.home-place-art{background:#f0f5fa;aspect-ratio:4/3;display:grid;place-items:center}.home-place-copy{padding:10px 0}.home-place-copy h3{font-size:15px;font-weight:650;overflow-wrap:anywhere}.home-place-copy p{font-size:12px;color:#73859a;margin-top:3px;overflow-wrap:anywhere}.home-place-copy small{font-size:11px;color:#73859a}.home-place-featured{display:block}.home-place-featured .home-place-card{display:flex;align-items:center;gap:16px;background:#f8fafc;min-height:104px;padding-right:16px}.home-place-featured .home-place-art{width:112px;height:104px;aspect-ratio:auto;flex:none}.home-place-featured .home-place-copy{padding:8px 0}
 .type-hot_spring{background:#edf6f0}.type-jjimjilbang{background:#fbf5df}.type-hanjeungmak{background:#faf7f0}.type-private_sauna{background:#f5efe6}.place-type-art{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 .creator-footer{display:flex;justify-content:center;padding:24px 0}.creator-footer a{display:inline-flex;align-items:center;gap:6px;color:#73859a;font-size:12px;min-height:32px}
+.creator-home-icon{width:32px;height:32px;border:1px solid #e1e8ef;border-radius:8px;display:grid;place-items:center;margin-left:4px}
+@media(min-width:1024px){
+  .home-header{padding:12px 0 16px;gap:4px;min-height:112px}
+  .home-logo{height:52px}.home-header .brand-logo{width:200px;height:52px}
+  .home-global-nav{width:min(100%,600px);justify-content:space-between;gap:12px;min-height:40px;font-size:14px}
+  .home-global-nav a{min-height:40px;min-width:64px;text-align:center;border-bottom:2px solid transparent}
+  .home-global-nav a.active{border-bottom-color:#075bb5}
+  .home-hero-copy{padding:0 36px;width:42%;max-width:460px}
+  .home-hero-copy h1{font-size:clamp(40px,3.4vw,48px);margin:14px 0}
+  .home-hero-copy p{font-size:13px}
+}
 .home-ticket-skeleton,.home-ticket-error{min-height:206px;border-radius:9px;background:#fff9ed;padding:18px}.home-ticket-error{font-size:13px}.home-ticket-error button{margin-top:12px;color:#075bb5;min-height:44px}.home-recent-skeleton{height:186px;background:#f8fafc;border-radius:6px}.home-places-skeleton{height:104px;background:#f8fafc;border-radius:10px}
 .bath-ticket:focus-visible,.home-place-card:focus-visible,.home-recent-row:focus-visible,.creator-footer a:focus-visible{outline:3px solid #075bb5;outline-offset:3px}.bath-ticket:active{background:#fff4de}.home-place-card:active,.home-recent-row:active{opacity:.75}
 @media(hover:hover){.bath-ticket:hover{border-color:#a69b83}.home-place-card:hover,.home-recent-row:hover{background:#f0f5fa}.creator-footer a:hover{text-decoration:underline}}

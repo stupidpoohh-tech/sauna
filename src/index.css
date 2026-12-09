@@ -159,10 +159,12 @@
 
 /* Bathhouse atlas pins use a bottom anchor; the artwork grows toward the top. */
 .atlas-marker { display:flex; align-items:flex-end; justify-content:center; }
-.atlas-marker .atlas-bath-symbol { width:var(--marker-size,36px); height:calc(var(--marker-size,36px) * 1.1); position:relative; border:0; outline:0; box-shadow:none; color:#ED4037; background:transparent; transform-origin:center bottom; }
-.atlas-marker[data-outline=true] .atlas-bath-symbol { border:0; background:transparent; color:#ED4037; }
-.atlas-marker[data-selected=true] .atlas-bath-symbol { outline:0; transform:scale(1.08); }
-.atlas-pin-art { position:absolute; inset:0; width:100%; height:100%; }
+.atlas-marker .atlas-bath-symbol { width:max(40px,var(--marker-size,40px)); height:max(40px,var(--marker-size,40px)); margin-bottom:6px; position:relative; border:2px solid #103B73; border-radius:10px; outline:0; box-shadow:0 1px 3px #103b7326; color:#ED4037; background:white; transform-origin:center bottom; }
+.atlas-marker .atlas-bath-symbol::before { content:''; position:absolute; bottom:-8px; left:calc(50% - 6px); border-left:6px solid transparent; border-right:6px solid transparent; border-top:7px solid #103B73; }
+.atlas-marker[data-outline=true] .atlas-bath-symbol { background:white; border-style:dashed; }
+.atlas-marker[data-selected=true] .atlas-bath-symbol { border-color:#ED4037; outline:2px solid white; outline-offset:1px; }
+.atlas-marker[data-selected=true] .atlas-bath-symbol::before { border-top-color:#ED4037; }
+.atlas-pin-art { display:block; width:100%; height:100%; padding:3px; object-fit:contain; }
 .atlas-marker .atlas-visit-count { background:#0756AB; color:white; border:1px solid white; }
 .atlas-marker[data-planned=true] .atlas-bath-symbol::after { content:'⚑'; position:absolute; right:-2px; bottom:5px; color:#073C80; font:12px/1 sans-serif; background:white; }
 .atlas-cluster { color:#073C80; background:#e0f2f9; border:2px solid #073C80; box-shadow:0 2px 0 #b3cad4; display:flex; justify-content:center; align-items:center; gap:2px; }
