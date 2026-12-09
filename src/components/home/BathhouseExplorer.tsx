@@ -5,14 +5,14 @@
  * - 속성·편의시설·가격대·영업 조건은 서버(sauna_directory)에서 걸러서 지도와 목록이 같은 결과를 씁니다. '있음'으로 확인된 장소만 조회합니다.
  * - 홈 안의 지도는 두 손가락으로 조작(페이지 스크롤과 충돌 방지)하고, 전체화면에서는 한 손가락으로 조작합니다.
  *   전체화면은 같은 지도 인스턴스를 CSS로 확장하므로 검색어·필터·지도 위치가 그대로 유지됩니다.
- * - 위치 권한은 '내 주변'을 누를 때만 요청합니다.
+ * - 위치 권한은 지도 위 '현재 위치' 버튼을 누를 때만 요청합니다. 위치를 받으면 거리순 정렬이 열립니다.
  * - PC(1024px 이상)에서는 왼쪽 목록이 지금 지도에 보이는 범위의 목욕탕만 보여 줍니다(이동·확대 시 갱신).
  *   그보다 좁은 화면은 처음 몇 곳만 보이고 ‘더 보기’로 펼칩니다.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { LocateFixed, Maximize2, Minimize2, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Maximize2, Minimize2, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import type { SaunaDirectoryRow } from '@/lib/types';
 import type { SaunaListOrder } from '@/lib/api/types';
@@ -28,7 +28,6 @@ import { useDebounced } from '@/hooks/useDebounced';
 import { useMyAtlas } from '@/hooks/useAtlas';
 import { useAuth } from '@/stores/auth';
 import { provinceOf } from '@/lib/domain/normalize';
-import { toast } from '@/stores/toast';
 import { cn } from '@/lib/cn';
 
 type Sort = SaunaListOrder | 'distance';
@@ -181,8 +180,7 @@ export function BathhouseExplorer() {
   const [shown, setShown] = useState(first);
   const [view, setView] = useState<MapView | null>(null);
   const [refit, setRefit] = useState(0);
-  const [locating, setLocating] = useState(false);
-  const my = useMyAtlas();
+    const my = useMyAtlas();
 
   const serverSort: SaunaListOrder = requestedSort === 'distance' || !(requestedSort in SORT_LABEL) ? 'name' : (requestedSort as SaunaListOrder);
   const filterKey = [f.features, f.amenities, f.bands, f.ops].map((x) => x.join(',')).join('|');
@@ -231,23 +229,6 @@ export function BathhouseExplorer() {
     return () => window.removeEventListener('keydown', onKey);
   }, [full]);
 
-  const nearMe = () => {
-    if (!navigator.geolocation) return toast.error(new Error('이 브라우저는 위치 정보를 지원하지 않습니다. 지역으로 찾아 주세요.'));
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        setOrigin({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        set({ sort: 'distance' });
-      },
-      (err) => {
-        setLocating(false);
-        toast.error(new Error(err.code === err.PERMISSION_DENIED ? '위치 권한이 거부되었습니다. 지역 선택이나 검색으로 찾아 주세요.' : '현재 위치를 확인하지 못했습니다.'));
-      },
-      { timeout: 8000 },
-    );
-  };
-
   if (userMode)
     return (
       <section className="explorer" id="explorer" aria-label="한탕주의자 검색 결과">
@@ -278,8 +259,8 @@ export function BathhouseExplorer() {
           <SlidersHorizontal className="size-4" /> 필터{f.detailCount > 0 && <b className="num">{f.detailCount}</b>}
         </button>
       </div>
-      <div className="explorer-selects">
-        {activeLabels.length > 0 && (
+      {activeLabels.length > 0 && (
+        <div className="explorer-selects">
           <div className="no-scrollbar explorer-active" aria-label="적용된 상세 조건">
             {activeLabels.map((a) => (
               <button key={a.key} type="button" onClick={a.off} aria-label={`${a.label} 조건 해제`}>
@@ -287,11 +268,8 @@ export function BathhouseExplorer() {
               </button>
             ))}
           </div>
-        )}
-        <button type="button" className={cn('explorer-near', origin && 'is-on')} onClick={nearMe} disabled={locating} aria-label="내 주변 목욕탕 찾기(위치 권한 요청)">
-          <LocateFixed className="size-4" /> {locating ? '확인 중' : '내 주변'}
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 
@@ -318,7 +296,7 @@ export function BathhouseExplorer() {
               </p>
             </div>
           )}
-          <AtlasMap points={points} variant="public" selectedId={selectedId} onSelect={setSelectedId} onStatus={setMapStatus} fitKey={`${q}|${filterKey}|${f.region}|${f.district}|${refit}`} cooperative={!full} onView={desktop ? setView : undefined} />
+          <AtlasMap points={points} variant="public" selectedId={selectedId} onSelect={setSelectedId} onStatus={setMapStatus} fitKey={`${q}|${filterKey}|${f.region}|${f.district}|${refit}`} cooperative={!full} onView={desktop ? setView : undefined} onLocate={(pos) => { setOrigin(pos); set({ sort: 'distance' }); }} />
           {mapStatus === 'ready' && !full && (
             <button type="button" className="explorer-expand" onClick={() => setFull(true)} aria-label="지도 전체화면" data-testid="map-fullscreen">
               <Maximize2 className="size-4" /> 크게 보기

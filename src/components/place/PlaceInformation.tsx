@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { Pencil } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { OPERATING_LABEL, type Sauna } from '@/lib/types';
@@ -12,6 +14,15 @@ import { formatDotDate } from '@/lib/domain/dates';
 import { AMENITIES, MENU_CATEGORIES, PRICE_UNIT_LABEL, RESERVATION_LABEL, SCOPE_LABEL, VENDOR_LABEL, amountText, foodState, hoursDisplay, type HoursRow, type HoursScope, type MenuCategory, type MenuRow, type PlaceInfo, type PriceRow } from '@/lib/placeInfo';
 import { LoadingBlock } from '@/components/ui';
 import { cn } from '@/lib/cn';
+
+/** 장소 정보 바로 수정: 해당 구역 편집 탭으로 이동합니다. 로그인 전이면 로그인 후 돌아옵니다(편집 화면 라우트에서 처리). */
+export function EditPencil({ saunaId, tab, label }: { saunaId: string; tab: 'basic' | 'status' | 'hours' | 'prices' | 'menus'; label: string }) {
+  return (
+    <Link to={`/explore/saunas/${saunaId}/edit?tab=${tab}`} className="place-edit-pencil" aria-label={`${label} 수정`} title={`${label} 수정`} data-testid={`edit-${tab}`}>
+      <Pencil aria-hidden />
+    </Link>
+  );
+}
 
 export function FacilitySummary({ plan, source }: { plan: PlanData; source: string }) {
   const facilities = facilitySummary(plan.objects);
@@ -75,7 +86,7 @@ function HoursBlock({ hours, scope, rules, testId }: { hours: HoursRow[]; scope:
 }
 
 /** RETRO BATHHOUSE PRICE LIST: 목욕권 요금표 */
-export function PriceTicket({ prices, verifiedAt }: { prices: PriceRow[]; verifiedAt: string | null }) {
+export function PriceTicket({ prices, verifiedAt, saunaId }: { prices: PriceRow[]; verifiedAt: string | null; saunaId?: string }) {
   if (!prices.length) return null;
   // 세신·마사지 등 부가 서비스(회 단위)는 절취선 아래로
   const main = prices.filter((p) => p.unit !== 'session');
@@ -102,6 +113,7 @@ export function PriceTicket({ prices, verifiedAt }: { prices: PriceRow[]; verifi
     <section className={cn('price-ticket', prices.length === 1 && 'is-compact')} aria-labelledby="price-ticket-title" data-testid="price-ticket">
       <p className="ticket-label">SAUNA ALERT · PRICE LIST</p>
       <h2 id="price-ticket-title">목욕권 요금표</h2>
+      {saunaId && <EditPencil saunaId={saunaId} tab="prices" label="요금표" />}
       <ul>{main.map((p) => <Row key={p.id ?? p.name} p={p} />)}</ul>
       {extra.length > 0 && (
         <>
@@ -143,7 +155,10 @@ export function PlaceInformation({ sauna: s, summary }: { sauna: Sauna | null; s
     <div className="place-information" data-testid="place-information">
       <div className={cn("place-info-primary", data.prices.length > 0 && "has-prices")}>
         <div className="place-basic-info">
-        <h2>이용 정보</h2>
+        <div className="place-edit-head">
+          <h2>이용 정보</h2>
+          <EditPencil saunaId={s.id} tab="hours" label="이용 정보" />
+        </div>
         {info.isLoading ? (
           <LoadingBlock className="min-h-24" />
         ) : (
@@ -233,10 +248,13 @@ export function PlaceInformation({ sauna: s, summary }: { sauna: Sauna | null; s
           </dl>
         )}
         </div>
-        <PriceTicket prices={data.prices} verifiedAt={s.last_verified_at} />
+        <PriceTicket prices={data.prices} verifiedAt={s.last_verified_at} saunaId={s.id} />
         {amen.length > 0 && (
           <section className="place-amenities">
-            <h2>편의시설</h2>
+            <div className="place-edit-head">
+              <h2>편의시설</h2>
+              <EditPencil saunaId={s.id} tab="status" label="편의시설" />
+            </div>
             <ul data-testid="amenity-tags">
               {amen.map(([k, label]) => (
                 <li key={k}>{label}</li>
@@ -246,7 +264,10 @@ export function PlaceInformation({ sauna: s, summary }: { sauna: Sauna | null; s
         )}
         {links.length > 0 && (
           <section className="place-links">
-            <h2>홈페이지 및 관련 링크</h2>
+            <div className="place-edit-head">
+              <h2>홈페이지 및 관련 링크</h2>
+              <EditPencil saunaId={s.id} tab="basic" label="링크" />
+            </div>
             <ul>
               {links.map((l) => (
                 <li key={l.label}>
@@ -309,6 +330,7 @@ export function FoodBoard({ sauna: s }: { sauna: Sauna }) {
         <section className="food-board" aria-labelledby="food-board-title">
           <p className="ticket-label">SAUNA ALERT · SNACK BAR</p>
           <h2 id="food-board-title">한탕 매점</h2>
+          <EditPencil saunaId={s.id} tab="menus" label="매점 메뉴" />
           {vendors && <p className="food-vendors">{vendors} 운영</p>}
           {showFilter && (
             <div className="food-cats no-scrollbar" role="group" aria-label="메뉴 분류">
@@ -352,6 +374,11 @@ export function FoodBoard({ sauna: s }: { sauna: Sauna }) {
               {SCOPE_LABEL[sc]} 운영시간 {d.uniform ? d.today : `${d.todayLabel} ${d.today ?? '미등록'}`}
             </p>
           ))}
+          {state !== 'no_vendor' && (
+            <Link to={`/explore/saunas/${s.id}/edit?tab=menus`} className="place-edit-cta" data-testid="edit-menus-empty">
+              <Pencil aria-hidden /> 먹거리 정보 입력하기
+            </Link>
+          )}
         </div>
       )}
     </div>

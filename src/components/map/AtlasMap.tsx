@@ -76,6 +76,7 @@ export function AtlasMap({
   fitKey,
   onPick,
   onView,
+  onLocate,
   className,
   cooperative = false,
 }: {
@@ -88,6 +89,8 @@ export function AtlasMap({
   onPick?: (point: { lng: number; lat: number }) => void;
   /** 보이는 지도 범위가 바뀔 때(이동·확대·크기 변경) 호출합니다. */
   onView?: (view: MapView) => void;
+  /** 지도 위 '현재 위치' 버튼으로 위치를 받았을 때(거리순 정렬 등에 씁니다). */
+  onLocate?: (pos: { lat: number; lng: number }) => void;
   className?: string;
   /** 페이지 스크롤 안에 넣은 지도(두 손가락으로 조작). 전체화면에서는 false로 바꿉니다. */
   cooperative?: boolean;
@@ -140,7 +143,7 @@ export function AtlasMap({
   }, [selectedId, points, status]);
   const locate = () => {
     if (!navigator.geolocation) return toast.error(new Error('이 브라우저는 위치 정보를 지원하지 않습니다.'));
-    navigator.geolocation.getCurrentPosition(pos => map.current?.center(pos.coords.longitude, pos.coords.latitude, 14),
+    navigator.geolocation.getCurrentPosition(pos => { map.current?.center(pos.coords.longitude, pos.coords.latitude, 14); onLocate?.({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
       () => toast.error(new Error('현재 위치를 확인하지 못했습니다. 위치 권한을 확인해 주세요.')), { timeout: 8000 });
   };
   return (
