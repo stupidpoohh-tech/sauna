@@ -33,6 +33,7 @@ import {
   type PlaceInfo,
   type PlaceInfoColumns,
   type PlaceInfoPayload,
+  type PlaceSnapshot,
   type PriceRow,
   type StatusKey,
   type Tri,
@@ -374,6 +375,48 @@ export function diffPayload(sauna: Sauna & PlaceInfoColumns, info: PlaceInfo, p:
     for (const c of r.changes) rows.push({ section: '먹거리', label: (c.after ?? c.before)!.name, before: c.before ? menuShow(c.before) : '—', after: c.after ? menuShow(c.after) : '삭제', kind: c.kind });
   }
   return { rows, prices, menus };
+}
+
+// ── 변경 기록 비교 ────────────────────────────────────────────────────────
+const LEGACY_LABEL: Record<string, string> = { opening_hours: '영업시간(등록 텍스트)', admission_fee: '이용요금(등록 텍스트)', location_status: '위치 확인' };
+const SCOPE_NAME: Record<HoursScope, string> = { main: '', jjimjil: '찜질시설 ', restaurant: '식당 ', snack_bar: '매점 ' };
+const DAY_NAME = ['월', '화', '수', '목', '금', '토', '일'];
+const hhmm = (t: unknown) => (typeof t === 'string' ? t.slice(0, 5) : null);
+const normHours = (rows: HoursRow[]) => rows.map((h) => ({ ...h, opens_at: hhmm(h.opens_at), closes_at: hhmm(h.closes_at), last_admission: hhmm(h.last_admission) }));
+
+/** 변경 기록 한 건의 저장 전 → 저장 후 차이 */
+export function revisionDiff(before: PlaceSnapshot, after: PlaceSnapshot): DiffRow[] {
+  const rows: DiffRow[] = [];
+  const keys = new Set([...Object.keys(before.columns ?? {}), ...Object.keys(after.columns ?? {})]);
+  for (const k of keys) {
+    const b = before.columns?.[k] ?? null;
+    const a = after.columns?.[k] ?? null;
+    if (JSON.stringify(b) === JSON.stringify(a)) continue;
+    if (k in STATUS_LABEL) rows.push({ section: '시설·편의', label: STATUS_LABEL[k as StatusKey], before: TRI_LABEL[(b ?? 'unknown') as Tri], after: TRI_LABEL[(a ?? 'unknown') as Tri], kind: 'update' });
+    else rows.push({ section: '기본 정보', label: BASIC_LABEL[k] ?? LEGACY_LABEL[k] ?? k, before: basicShow(k, b), after: basicShow(k, a), kind: 'update' });
+  }
+  const bh = normHours(before.hours ?? []);
+  const ah = normHours(after.hours ?? []);
+  for (const scope of ['main', 'jjimjil', 'restaurant', 'snack_bar'] as HoursScope[]) {
+    for (let d = 1; d <= 7; d++) {
+      const b = dayText(bh.filter((h) => h.scope === scope && h.weekday === d)) ?? '미확인';
+      const a = dayText(ah.filter((h) => h.scope === scope && h.weekday === d)) ?? '미확인';
+      if (a !== b) rows.push({ section: '운영시간', label: `${SCOPE_NAME[scope]}${DAY_NAME[d - 1]}요일`, before: b, after: a, kind: 'update' });
+    }
+  }
+  const list = <T extends { id?: string; name: string }>(section: DiffRow['section'], b: T[], a: T[], text: (x: T) => string) => {
+    const bm = new Map(b.map((x) => [x.id, x]));
+    const am = new Map(a.map((x) => [x.id, x]));
+    for (const x of a) {
+      const old = bm.get(x.id);
+      if (!old) rows.push({ section, label: x.name, before: '—', after: text(x), kind: 'add' });
+      else if (old.name !== x.name || text(old) !== text(x)) rows.push({ section, label: x.name, before: `${old.name !== x.name ? old.name + ' · ' : ''}${text(old)}`, after: text(x), kind: 'update' });
+    }
+    for (const x of b) if (!am.has(x.id)) rows.push({ section, label: x.name, before: text(x), after: '삭제', kind: 'delete' });
+  };
+  list('이용 요금', before.prices ?? [], after.prices ?? [], priceShow);
+  list('먹거리', before.menus ?? [], after.menus ?? [], menuShow);
+  return rows;
 }
 
 /** 관리자 화면에 보여 줄 입력 예시(가상의 샘플: 운영 데이터에 자동 삽입하지 않음) */

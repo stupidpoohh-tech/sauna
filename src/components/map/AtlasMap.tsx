@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { LocateFixed, Minus, Plus } from 'lucide-react';
-import { createAtlasMap, type AtlasController } from './maplibre';
+import { createAtlasMap, type AtlasController, type MapView } from './maplibre';
+export type { MapView } from './maplibre';
 export type MapStatus = 'loading' | 'ready' | 'error';
 import { IconButton, Spinner } from '@/components/ui';
 import { toast } from '@/stores/toast';
@@ -15,6 +16,8 @@ export interface MapPoint {
   count?: number;
   planned?: boolean;
   favorite?: boolean;
+  /** 내부용: 이름표 겹침 처리 때 선택된 핀을 우선합니다. */
+  selected?: boolean;
 }
 
 function markerEl(p: MapPoint, variant: 'public' | 'personal', selected: boolean, onClick: () => void): HTMLElement {
@@ -38,6 +41,12 @@ function markerEl(p: MapPoint, variant: 'public' | 'personal', selected: boolean
   pin.onerror = () => { pin.remove(); symbol.textContent = '♨'; };
   symbol.appendChild(pin);
   if (personal) symbol.style.setProperty('--marker-size', Math.min(40, markerSize(visits)) + 'px');
+  // 핀 위 이름표. 다른 이름표와 겹치면 지도 쪽에서 숨깁니다(data-label=hidden).
+  const label = document.createElement('span');
+  label.className = 'atlas-marker-label';
+  label.setAttribute('aria-hidden', 'true');
+  label.textContent = p.title;
+  el.appendChild(label);
   el.appendChild(symbol);
   if (personal && visits > 0) {
     const badge = document.createElement('span');
@@ -66,6 +75,7 @@ export function AtlasMap({
   onStatus,
   fitKey,
   onPick,
+  onView,
   className,
   cooperative = false,
 }: {
@@ -76,6 +86,8 @@ export function AtlasMap({
   onStatus?: (s: MapStatus) => void;
   fitKey?: string;
   onPick?: (point: { lng: number; lat: number }) => void;
+  /** 보이는 지도 범위가 바뀔 때(이동·확대·크기 변경) 호출합니다. */
+  onView?: (view: MapView) => void;
   className?: string;
   /** 페이지 스크롤 안에 넣은 지도(두 손가락으로 조작). 전체화면에서는 false로 바꿉니다. */
   cooperative?: boolean;
@@ -87,6 +99,9 @@ export function AtlasMap({
   selection.current = onSelect;
   const pick = useRef(onPick);
   pick.current = onPick;
+  const viewCb = useRef(onView);
+  viewCb.current = onView;
+  const wantsView = Boolean(onView);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,8 +120,12 @@ export function AtlasMap({
   useEffect(() => { if (status === 'ready') map.current?.setCooperative(cooperative); }, [cooperative, status]);
   useEffect(() => {
     if (status !== 'ready') return;
-    return map.current?.markers(points, p => markerEl(p, variant, p.id === selectedId, () => selection.current(p.id)));
+    return map.current?.markers(points.map(p => ({ ...p, selected: p.id === selectedId })), p => markerEl(p, variant, p.id === selectedId, () => selection.current(p.id)));
   }, [points, variant, selectedId, status]);
+  useEffect(() => {
+    if (status !== 'ready' || !wantsView) return;
+    return map.current?.view(v => viewCb.current?.(v));
+  }, [status, wantsView]);
   const lastFit = useRef('');
   useEffect(() => {
     const key = JSON.stringify([fitKey, points.map(p => [p.id,p.lng,p.lat])]);

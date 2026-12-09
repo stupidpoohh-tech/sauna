@@ -69,11 +69,16 @@ afterAll(async () => {
 });
 
 describe.skipIf(!available)('database: 탕방 공개 통계', () => {
-  it('기존 방문 기록은 동의 없이 집계되지 않음(기본값 미동의)', async () => {
+  it('새 계정은 가입 시 기본 동의 행이 생기고, 동의하지 않은(철회한) 계정의 방문은 집계되지 않음', async () => {
+    const [d] = await as(U[0], `select * from public.profile_privacy_settings`);
+    expect(d.share_visit_stats).toBe(true);
+    expect(d.visit_stats_include_past).toBe(true);
+    expect(d.visit_stats_since).not.toBeNull();
+    expect(d.is_public && d.is_searchable && d.show_ratings && d.show_reviews).toBe(true);
+    expect(d.share_activity).toBe(false); // 미구현 기능은 꺼짐
+    for (const uid of U) await consent(uid, false); // 이하 시나리오는 미동의 상태에서 시작
     for (const uid of U.slice(0, 6)) await visit(uid, 3);
     await visit(U[0], 5); // A는 같은 탕을 두 번
-    const settings = await as(U[0], `select * from public.profile_privacy_settings`);
-    expect(settings).toHaveLength(0); // 설정 행이 없으면 미동의
     expect((await trending(null)).find((r) => r.sauna_id === S1)).toBeUndefined();
     const m = await as(null, `select * from public.discover_metrics()`);
     expect(m.find((x) => x.metric === 'visitors')?.available).toBe(false);
@@ -138,20 +143,27 @@ describe.skipIf(!available)('database: 탕방 공개 통계', () => {
     await denied(trending(null, 'visitors', '30d', null, 'spa'));
   });
 
-  it('추천(공개 평균)은 공개·방문 검증 평점만, 최소 평가 인원 3명', async () => {
-    for (const [i, uid] of U.slice(0, 3).entries()) {
+  it('추천(평균)은 평점 공개 여부와 무관하게 방문 검증 평점 전체, 최소 평가 인원 3명', async () => {
+    for (const [i, uid] of U.slice(0, 2).entries()) {
       await as(uid, `update public.user_places set rating = $2 where id = $1`, [place[uid + S1], 5 - i]);
-      await as(uid, `insert into public.reviews (sauna_id, user_id, content, is_rating_public, is_review_public) values ($1, auth.uid(), $2, $3, true)`, [S1, `한줄평 ${i}`, i < 2]);
+      await as(uid, `insert into public.reviews (sauna_id, user_id, content, is_rating_public, is_review_public) values ($1, auth.uid(), $2, true, true)`, [S1, `한줄평 ${i}`]);
     }
-    expect((await trending(null, 'rating', 'all')).find((x) => x.sauna_id === S1)).toBeUndefined(); // 공개 평점 2개
-    await as(U[2], `update public.reviews set is_rating_public = true where sauna_id = $1`, [S1]);
+    expect((await trending(null, 'rating', 'all')).find((x) => x.sauna_id === S1)).toBeUndefined(); // 평가 2명
+    // 평점을 공개하지 않은 세 번째 평가도 평균·인원에 반영
+    await as(U[2], `update public.user_places set rating = 3 where id = $1`, [place[U[2] + S1]]);
+    await as(U[2], `insert into public.reviews (sauna_id, user_id, content, is_rating_public, is_review_public) values ($1, auth.uid(), '한줄평 2', false, true)`, [S1]);
     const r = (await trending(null, 'rating', 'all')).find((x) => x.sauna_id === S1)!;
     expect(r.rating_count).toBe(3);
     expect(r.avg_rating).toBe(4);
-    // 비공개 평점은 평균에 들어가지 않음
+    // 방문 기록을 모두 지운 평점은 반영하지 않음
     await as(U[3], `update public.user_places set rating = 1 where id = $1`, [place[U[3] + S1]]);
-    await as(U[3], `insert into public.reviews (sauna_id, user_id, content) values ($1, auth.uid(), '비공개')`, [S1]);
+    await as(U[3], `insert into public.reviews (sauna_id, user_id, content) values ($1, auth.uid(), '방문 삭제 예정')`, [S1]);
+    expect((await trending(null, 'rating', 'all')).find((x) => x.sauna_id === S1)!.rating_count).toBe(4);
+    await as(U[3], `delete from public.visits where user_place_id = $1`, [place[U[3] + S1]]);
     expect((await trending(null, 'rating', 'all')).find((x) => x.sauna_id === S1)!.avg_rating).toBe(4);
+    // 개별 평점은 공개한 것만 보임
+    const detail = await as(null, `select rating, content from public.sauna_reviews($1, 'latest', 10, 0)`, [S1]);
+    expect(detail.find((x) => x.content === '한줄평 2')!.rating).toBeNull();
   });
 
   it('전체 공개 한줄평: 비공개·운영 숨김 제외, 작성자 ID 없음', async () => {

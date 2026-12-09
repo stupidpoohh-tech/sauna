@@ -460,6 +460,33 @@ export interface SaveResult {
   prices: { inserted: number; updated: number; deleted: number };
   menus: { inserted: number; updated: number; deleted: number };
   hours: number;
+  /** 변경 기록 ID(바뀐 것이 없으면 null) */
+  revision_id?: string | null;
+}
+
+/** 저장 직전·직후 상태(서버 place_info_snapshot과 같은 모양) */
+export interface PlaceSnapshot {
+  columns: Record<string, unknown>;
+  hours: HoursRow[];
+  prices: PriceRow[];
+  menus: MenuRow[];
+}
+export type RevisionSection = 'columns' | 'hours' | 'prices' | 'menus';
+export const REVISION_SECTION_LABEL: Record<RevisionSection, string> = { columns: '기본 정보·시설', hours: '운영시간', prices: '이용 요금', menus: '먹거리' };
+/** 장소 정보 변경 기록(관리자만 조회) */
+export interface PlaceRevision {
+  id: string;
+  kind: 'edit' | 'revert';
+  created_at: string;
+  editor_id: string | null;
+  editor_name: string | null;
+  editor_username: string | null;
+  editor_is_admin: boolean;
+  sections: RevisionSection[];
+  before: PlaceSnapshot;
+  after: PlaceSnapshot;
+  reverts_revision_id: string | null;
+  reverted_at: string | null;
 }
 
 const priceKey = (p: Pick<PriceRow, 'name' | 'condition' | 'unit'>) => `${normalizeName(p.name)}|${(p.condition ?? '').trim()}|${p.unit}`;

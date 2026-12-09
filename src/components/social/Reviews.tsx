@@ -1,6 +1,6 @@
 /**
  * 장소별 평점·한줄평.
- * - 평점은 '나의 장소 평점'(user_places.rating) 하나뿐입니다. 공개 평점은 그 값을 공개할지만 고릅니다.
+ * - 평점은 '나의 장소 평점'(user_places.rating) 하나뿐입니다. 평점 공개는 개별 평점을 보여 줄지만 고르며, 평균에는 공개 여부와 관계없이 반영됩니다.
  * - 한줄평은 사용자×목욕탕 1건(150자). 평점 공개·한줄평 공개는 따로 고르며 기본은 비공개입니다.
  * - 완료 방문이 있어야 작성할 수 있고, 서버(DB 트리거)가 다시 검증합니다.
  */
@@ -128,7 +128,7 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
             <div className="space-y-1">
               <label className="review-toggle">
                 <input type="checkbox" checked={ratingPublic} onChange={(e) => setRatingPublic(e.target.checked)} data-testid="rating-public" />
-                <span>평점 공개 · 공개 평균에 반영되고 목욕탕 한줄평 탭에 보입니다.</span>
+                <span>평점 공개 · 목욕탕 한줄평 탭에 내 평점이 보입니다. 공개하지 않아도 평균 평점에는 반영됩니다(누구의 평점인지는 보이지 않음).</span>
               </label>
               <label className="review-toggle">
                 <input type="checkbox" checked={reviewPublic} onChange={(e) => setReviewPublic(e.target.checked)} data-testid="review-public" />
@@ -167,7 +167,7 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
           </Button>
         </div>
       </fieldset>
-      <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title="한줄평을 삭제할까요?" body="공개 평점과 한줄평이 내려갑니다. 나의 장소 평점은 남습니다." confirmLabel="삭제" danger loading={busy} onConfirm={remove} />
+      <ConfirmDialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title="한줄평을 삭제할까요?" body="이 장소의 내 평가(평점 공개·한줄평)가 내려가고 평균 평점에서도 빠집니다. 나의 장소 평점은 남습니다." confirmLabel="삭제" danger loading={busy} onConfirm={remove} />
     </div>
   );
 }
@@ -200,7 +200,7 @@ export function SaunaReviews({ saunaId, avg, count, summary }: { saunaId: string
             <strong className="num">{avg.toFixed(1)}</strong>
             <div>
               <PublicScore avg={avg} count={count} />
-              <p className="text-[12px] text-mute">공개 평점에 동의한 {count.toLocaleString('ko-KR')}명의 평균 · 사용자당 1건</p>
+              <p className="text-[12px] text-mute">방문이 확인된 {count.toLocaleString('ko-KR')}명의 평균 · 사용자당 1건 · 평점 비공개 포함</p>
             </div>
           </>
         ) : (

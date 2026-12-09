@@ -182,3 +182,27 @@ describe('관리자 JSON', () => {
     expect(again.rows.filter((x) => x.section === '이용 요금' || x.section === '먹거리' || x.section === '운영시간')).toEqual([]);
   });
 });
+
+describe('변경 기록 비교(revisionDiff)', () => {
+  it('열·운영시간·요금·메뉴의 추가·수정·삭제를 구분하고 서버 시간 형식(HH:MM:SS)을 맞춤', async () => {
+    const { revisionDiff } = await import('./placeJson');
+    const before = {
+      columns: { phone: '02-1', outdoor_bath: 'unknown', operating_status: 'operating' },
+      hours: [{ id: 'h1', scope: 'main', weekday: 1, seq: 1, status: 'open', opens_at: '06:00:00', closes_at: '22:00:00', last_admission: null, notes: null }],
+      prices: [{ id: 'p1', name: '기본 목욕료', amount: 9000, min_amount: null, max_amount: null, unit: 'person', condition: null, usage_time: null, is_representative: true, notes: null, verified_at: null, sort_order: 0 }],
+      menus: [{ id: 'm1', category: 'drink', name: '식혜', amount: 3000, min_amount: null, max_amount: null, unit_label: null, vendor_type: null, sale_hours: null, availability: 'on_sale', notes: null, verified_at: null, sort_order: 0 }],
+    } as never;
+    const after = {
+      columns: { phone: '02-2', outdoor_bath: 'yes', operating_status: 'operating' },
+      hours: [{ id: 'h2', scope: 'main', weekday: 1, seq: 1, status: 'open', opens_at: '06:00', closes_at: '22:00', last_admission: null, notes: null }],
+      prices: [{ ...(before as any).prices[0], amount: 10000 }, { ...(before as any).prices[0], id: 'p2', name: '주말 이용료', is_representative: false }],
+      menus: [],
+    } as never;
+    const rows = revisionDiff(before, after);
+    expect(rows.find((r) => r.label === '연락처')).toMatchObject({ before: '02-1', after: '02-2' });
+    expect(rows.find((r) => r.label === '노천탕')).toMatchObject({ before: '미확인', after: '있음' });
+    expect(rows.some((r) => r.section === '운영시간')).toBe(false); // 같은 시간(형식만 다름)
+    expect(rows.filter((r) => r.section === '이용 요금').map((r) => r.kind).sort()).toEqual(['add', 'update']);
+    expect(rows.find((r) => r.section === '먹거리')).toMatchObject({ label: '식혜', kind: 'delete', after: '삭제' });
+  });
+});

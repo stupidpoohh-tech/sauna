@@ -34,7 +34,7 @@ const TABS: { id: Tab; label: string }[] = [
 const METRIC_LABEL: Record<DiscoverMetric, string> = {
   visitors: '최근 방문자 많은 순',
   visits: '방문 기록 많은 순',
-  rating: '공개 평균 평점 높은 순',
+  rating: '평균 평점 높은 순',
   ratings: '공개 평가 많은 순',
   reviews: '공개 한줄평 많은 순',
   revisit: '재방문율 높은 순',
@@ -378,7 +378,7 @@ function RecommendTab() {
         <SectionError error={rated.error} onRetry={() => rated.refetch()} />
       ) : (
         ratedItems.length > 0 && (
-          <Section title="한탕주의자들의 추천" caption="공개 평점 3명 이상 · 공개 평균 높은 순" testId="discover-rated">
+          <Section title="한탕주의자들의 추천" caption="평가 3명 이상 · 평균 평점 높은 순" testId="discover-rated">
             <div className="discover-card-grid">
               {ratedItems.map((s) => (
                 <PlaceCard key={s.sauna_id} s={toCard(s)} foot={<PublicScore avg={s.avg_rating} count={s.rating_count} size={14} />} />
@@ -494,7 +494,7 @@ function PopularTab({ available }: { available?: Record<DiscoverMetric, boolean>
         {PERIOD_METRICS.includes(metric) || metric === 'revisit'
           ? `${metric === 'revisit' ? '전체 기간' : PERIOD_LABEL[period]} · 방문 통계 집계에 동의한 한탕주의자 기록 기준, 방문자 5명 이상인 목욕탕만 표시합니다.`
           : metric === 'rating'
-            ? '공개 평점 3명 이상인 목욕탕의 공개 평균입니다(기간 구분 없음).'
+            ? '방문이 확인된 평가 3명 이상인 목욕탕의 평균입니다(평점 비공개 포함, 기간 구분 없음).'
             : '공개된 평가 기준입니다(기간 구분 없음).'}
       </p>
       {list.error ? (

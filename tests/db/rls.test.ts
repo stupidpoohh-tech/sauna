@@ -336,11 +336,11 @@ describe.skipIf(!available)('database: RLS and RPC', () => {
     expect(r[0].is_review_public).toBe(false);
     // 같은 장소 중복 평가 불가
     await expectDenied(as(A, `insert into public.reviews (sauna_id, content) values ($1, '두 번째')`, [social.sauna]));
-    // 기본 비공개: 공개 목록·집계에 포함되지 않음
+    // 기본 비공개: 공개 목록에는 없지만, 방문이 확인된 평점은 평균·평가 수에 반영
     expect(await as(null, `select * from public.sauna_reviews($1)`, [social.sauna])).toHaveLength(0);
     let dir = await as(null, `select review_count, avg_rating from public.sauna_directory where id = $1`, [social.sauna]);
-    expect(dir[0].review_count).toBe(0);
-    expect(dir[0].avg_rating).toBeNull();
+    expect(dir[0].review_count).toBe(1);
+    expect(dir[0].avg_rating).toBe(4);
     // 원본 행은 소유자만 조회
     await expectDenied(as(null, `select * from public.reviews`));
     expect(await as(B, `select * from public.reviews where id = $1`, [social.reviewA])).toHaveLength(0);
@@ -365,10 +365,11 @@ describe.skipIf(!available)('database: RLS and RPC', () => {
     expect(list[0].author_username).toBeNull(); // 공개 프로필이 아니면 프로필 링크 없음
     dir = await as(null, `select review_count, avg_rating, public_review_count from public.sauna_directory where id = $1`, [social.sauna]);
     expect([dir[0].review_count, dir[0].avg_rating, dir[0].public_review_count]).toEqual([1, 5, 1]);
-    // 평점 비공개 전환 → 집계 제외
+    // 평점 비공개 전환 → 개별 평점은 숨지만 평균·평가 수는 유지
     await as(A, `update public.reviews set is_rating_public = false where id = $1`, [social.reviewA]);
-    dir = await as(null, `select review_count from public.sauna_directory where id = $1`, [social.sauna]);
-    expect(dir[0].review_count).toBe(0);
+    dir = await as(null, `select review_count, avg_rating from public.sauna_directory where id = $1`, [social.sauna]);
+    expect([dir[0].review_count, dir[0].avg_rating]).toEqual([1, 5]);
+    expect((await as(null, `select rating from public.sauna_reviews($1)`, [social.sauna]))[0].rating).toBeNull();
     await as(A, `update public.reviews set is_rating_public = true where id = $1`, [social.reviewA]);
     // 마지막 방문 삭제 → 평가는 남지만 공개에서 제외, 방문 재기록 시 복귀
     await as(A, `delete from public.visits where id = $1`, [social.visitA]);
@@ -384,12 +385,17 @@ describe.skipIf(!available)('database: RLS and RPC', () => {
     await expectDenied(as(B, `update public.profiles set username = 'Bad Name!' where id = $1`, [B]));
     // 아이디 중복 불가
     await expectDenied(as(B, `update public.profiles set username = 'tang_a' where id = $1`, [B]));
-    // 공개 설정 전: 타인·비로그인은 조회 불가, 본인 미리보기만 가능
+    // 새 계정은 공개 설정 기본값이 모두 공개(가입 시 행 생성). 이하 시나리오는 사용자가 모두 끈 상태에서 시작
+    const [d] = await as(A, `select is_public, is_searchable, show_visited_places, show_ratings, show_reviews, share_activity from public.profile_privacy_settings`);
+    expect(d).toEqual({ is_public: true, is_searchable: true, show_visited_places: true, show_ratings: true, show_reviews: true, share_activity: false });
+    await as(A, `update public.profile_privacy_settings set is_public = false, is_searchable = false, show_visited_places = false, show_total_visit_count = false,
+                 show_place_visit_count = false, show_ratings = false, show_reviews = false, show_public_floorplans = false where user_id = $1`, [A]);
+    // 공개 설정을 끄면: 타인·비로그인은 조회 불가, 본인 미리보기만 가능
     expect(await as(null, `select * from public.public_profile('tang_a')`)).toHaveLength(0);
     expect(await as(B, `select * from public.public_profile('tang_a', true)`)).toHaveLength(0);
     expect(await as(A, `select * from public.public_profile('tang_a', true)`)).toHaveLength(1);
-    await as(A, `insert into public.profile_privacy_settings (user_id, is_public) values ($1, true)`, [A]);
-    expect(await as(B, `select * from public.profile_privacy_settings`)).toHaveLength(0);
+    await as(A, `update public.profile_privacy_settings set is_public = true where user_id = $1`, [A]);
+    expect(await as(B, `select * from public.profile_privacy_settings where user_id = $1`, [A])).toHaveLength(0);
     await expectDenied(as(B, `update public.profile_privacy_settings set is_public = false where user_id = $1 returning 1`, [A]).then((r) => {
       if (r.length === 0) throw new Error('no rows');
     }));
@@ -398,7 +404,7 @@ describe.skipIf(!available)('database: RLS and RPC', () => {
     expect(prof[0].bio).toBe('노천탕 좋아함');
     expect([prof[0].total_visits, prof[0].collected_count, prof[0].review_count, prof[0].plan_count]).toEqual([null, null, null, null]);
     expect(Object.keys(prof[0])).not.toContain('email');
-    // 항목별 비공개가 기본: 장소·한줄평 없음
+    // 항목을 끈 상태: 장소·한줄평 없음
     expect(await as(null, `select * from public.public_profile_places('tang_a')`)).toHaveLength(0);
     expect(await as(null, `select * from public.public_profile_reviews('tang_a')`)).toHaveLength(0);
     await as(A, `update public.profile_privacy_settings set show_visited_places = true, show_reviews = true, show_total_visit_count = true where user_id = $1`, [A]);

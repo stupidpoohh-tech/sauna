@@ -1,4 +1,4 @@
-/** 소셜 공용 조각: 프로필 그림, 공개 평균 평점, 한탕 계획(나도 한탕) 저장 버튼. */
+/** 소셜 공용 조각: 프로필 그림, 평균 평점, 한탕 계획(나도 한탕) 저장 버튼. */
 import { useNavigate } from 'react-router';
 import { Bookmark, Check } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
@@ -33,11 +33,11 @@ export function RatingMarks({ value, size = 16, className }: { value: number | n
   );
 }
 
-/** 공개 평균: 명중 에셋 1개 + 정확한 소수점 첫째 자리 + 평가 수. 평가가 없으면 표시하지 않습니다(0점과 구분). */
+/** 평균 평점(방문 확인 평점 전체): 명중 에셋 1개 + 정확한 소수점 첫째 자리 + 평가 수. 평가가 없으면 표시하지 않습니다(0점과 구분). */
 export function PublicScore({ avg, count, className, size = 16 }: { avg: number | null | undefined; count: number; className?: string; size?: number }) {
   if (avg == null || count === 0) return null;
   return (
-    <span className={cn('inline-flex items-center gap-1 num', className)} aria-label={`공개 평균 ${avg.toFixed(1)}점, ${count}명 평가`}>
+    <span className={cn('inline-flex items-center gap-1 num', className)} aria-label={`평균 ${avg.toFixed(1)}점, ${count}명 평가`}>
       <Mark filled size={size} />
       <b className="font-semibold text-ink">{avg.toFixed(1)}</b>
       <span className="text-mute">({count.toLocaleString('ko-KR')})</span>

@@ -49,7 +49,8 @@
 .explorer-panel-foot{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .explorer-badge{font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;background:#f0f7fc;color:#075bb5}
 .explorer-badge.is-visited{background:#fff1f2;color:#c41f2c}
-.explorer-more{width:100%;min-height:44px;margin-top:4px;border-top:1px solid #e1e8ef;font-size:13px;color:#075bb5}
+.explorer-more{width:100%;min-height:44px;margin-top:8px;border:1px solid #c9d6e3;border-radius:8px;background:#fff;font-size:14px;font-weight:600;color:#075bb5}.explorer-more .num{font-weight:400;color:#73859a}
+.explorer-area-empty{display:grid;gap:6px;justify-items:start;padding:24px 4px;font-size:14px}.explorer-area-empty .text-mute{font-size:12px}
 .explorer-note{font-size:13px;color:#73859a;padding:20px 0;text-align:center}
 .explorer-row:active,.user-row:active{opacity:.75}
 .explorer-row:focus-visible,.user-row:focus-visible,.marker-summary-link:focus-visible{outline:3px solid #075bb5;outline-offset:2px;border-radius:6px}
@@ -285,3 +286,11 @@ a.discover-author:hover span:last-child{color:#24364a;text-decoration:underline}
   .admin-table.is-menu .admin-tr{grid-template-columns:84px minmax(110px,1.4fr) minmax(76px,.8fr) 70px minmax(160px,1.6fr) 132px 36px}
   .admin-rep span{display:none}
 }
+/* 장소 정보 변경 이력(관리자) */
+.admin-history ol{display:grid;gap:10px;margin-top:12px}
+.admin-rev{padding:12px;border:1px solid #e1e8ef;border-radius:8px;background:#fff;min-width:0}
+.admin-rev.is-reverted{background:#f8fafc}
+.admin-rev-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px}
+.admin-rev-head .text-mute{font-size:12px}
+.admin-rev-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.admin-rev .admin-diff{margin-top:10px;padding-top:10px}

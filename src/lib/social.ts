@@ -42,24 +42,25 @@ export interface PrivacySettings {
   show_reviews: boolean;
   show_public_floorplans: boolean;
   share_activity: boolean;
-  /** 목욕탕 방문 통계 집계 참여(공개 프로필과 별개, 기본 미동의) */
+  /** 목욕탕 방문 통계 집계 참여(공개 프로필과 별개, 새 계정 기본 동의) */
   share_visit_stats: boolean;
   /** 동의 이전에 기록한 방문도 집계에 포함 */
   visit_stats_include_past: boolean;
 }
 
+/** 새 계정 기본값: 모두 공개·방문 통계 집계 동의(서버 profile_privacy_settings 기본값과 같음). 한탕 소식 공유는 미구현이라 꺼짐. */
 export const DEFAULT_PRIVACY: PrivacySettings = {
-  is_public: false,
-  is_searchable: false,
-  show_visited_places: false,
-  show_total_visit_count: false,
-  show_place_visit_count: false,
-  show_ratings: false,
-  show_reviews: false,
-  show_public_floorplans: false,
+  is_public: true,
+  is_searchable: true,
+  show_visited_places: true,
+  show_total_visit_count: true,
+  show_place_visit_count: true,
+  show_ratings: true,
+  show_reviews: true,
+  show_public_floorplans: true,
   share_activity: false,
-  share_visit_stats: false,
-  visit_stats_include_past: false,
+  share_visit_stats: true,
+  visit_stats_include_past: true,
 };
 
 /** 내 장소별 평가(소유자만 조회). rating은 개인 장소 평점을 서버가 그대로 복사한 값입니다. */

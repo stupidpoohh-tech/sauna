@@ -5,7 +5,7 @@ import type { FloorPlan, Publication, Report, Sauna, SaunaDirectoryRow, Suggesti
 import { DEFAULT_PRIVACY, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
-import type { HoursRow, MenuRow, PlaceInfoPayload, PriceRow, SaveResult } from '../placeInfo';
+import type { HoursRow, MenuRow, PlaceInfoPayload, PlaceRevision, PriceRow, SaveResult } from '../placeInfo';
 
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
   if (!e) return new ApiError('알 수 없는 오류가 발생했습니다.');
@@ -14,7 +14,7 @@ function toApiError(e: PostgrestError | { message: string; code?: string; status
   if (/fetch|network|Failed to fetch|NetworkError/i.test(msg)) return new ApiError('네트워크에 연결할 수 없습니다.', 'network');
   if (code === 'PGRST301' || /JWT|jwt expired|not authenticated/i.test(msg)) return new ApiError('로그인이 만료되었습니다. 다시 로그인해 주세요.', 'auth');
   // 장소 정보 RPC·트리거는 한국어 안내문을 그대로 돌려줍니다.
-  if ((code === '42501' || code === '22023' || code === 'P0002') && /[가-힣]/.test(msg)) return new ApiError(msg, code === '42501' ? 'forbidden' : code === 'P0002' ? 'not_found' : 'validation');
+  if ((code === '42501' || code === '22023' || code === 'P0002' || code === '54000') && /[가-힣]/.test(msg)) return new ApiError(msg, code === '42501' ? 'forbidden' : code === 'P0002' ? 'not_found' : 'validation');
   if (code === '42501' || /permission denied|row-level security/i.test(msg)) return new ApiError('이 작업을 수행할 권한이 없습니다.', 'forbidden');
   if (/completed visit required/.test(msg)) return new ApiError('방문 완료 기록이 있는 목욕탕만 평가할 수 있습니다. 먼저 한탕 완료를 기록해 주세요.', 'validation');
   if (/profiles_username_key/.test(msg)) return new ApiError('이미 사용 중인 아이디입니다.', 'conflict');
@@ -219,8 +219,16 @@ export class SupabaseApi implements AtlasApi {
     };
   }
 
-  async adminSavePlaceInfo(saunaId: string, payload: PlaceInfoPayload) {
-    return must(await this.sb.rpc('admin_save_place_info', { p_sauna: saunaId, p_payload: payload })) as SaveResult;
+  async savePlaceInfo(saunaId: string, payload: PlaceInfoPayload) {
+    return must(await this.sb.rpc('save_place_info', { p_sauna: saunaId, p_payload: payload })) as SaveResult;
+  }
+
+  async listPlaceRevisions(saunaId: string) {
+    return (must(await this.sb.rpc('place_revisions', { p_sauna: saunaId, p_limit: 100, p_offset: 0 })) ?? []) as PlaceRevision[];
+  }
+
+  async revertPlaceRevision(revisionId: string) {
+    return must(await this.sb.rpc('revert_place_revision', { p_revision: revisionId })) as { revision_id: string; later_changes_undone: number };
   }
 
   // ── publications ────────────────────────────────────────────────────────

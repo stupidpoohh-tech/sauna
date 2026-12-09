@@ -1,7 +1,10 @@
 /**
- * 관리자 장소 정보 관리 (/admin/places, /admin/places/:saunaId)
- * 탭: 기본 정보 / 시설·편의 / 운영시간 / 이용 요금 / 먹거리 / JSON 입력
- *  - 모든 탭은 같은 저장 함수(api.adminSavePlaceInfo → admin_save_place_info)를 씁니다. 서버가 관리자 여부와 값을 다시 검사합니다.
+ * 장소 정보 편집
+ *  - 관리자: /admin/places, /admin/places/:saunaId — 탭: 기본 정보 / 시설·편의 / 운영시간 / 이용 요금 / 먹거리 / JSON 입력 / 변경 이력
+ *  - 로그인 사용자: /explore/saunas/:saunaId/edit — JSON 입력·변경 이력을 뺀 같은 폼. 이름·주소·지도 위치는 바꿀 수 없습니다.
+ *  - 모든 탭은 같은 저장 함수(api.savePlaceInfo → save_place_info)를 씁니다. 저장은 바로 반영되고,
+ *    서버가 저장 전후 상태를 변경 기록으로 남깁니다. 관리자는 변경 이력에서 기록을 보고 되돌립니다.
+ *  - 대표 그림은 이 화면에서 다루지 않습니다(관리자 전용 /admin/illustrations).
  *  - 확인된 정보만 입력하면 됩니다. 미확인 항목을 채우지 않아도 저장됩니다.
  *  - 폼의 요금·메뉴 목록은 화면에 보이는 목록이 전체이므로 replace로 저장합니다(지운 행은 저장 시 삭제, 저장 전 확인).
  *  - JSON은 검증 → 대상 확인 → 변경 전후 비교 → 확인 → 저장 순서이며, 목록은 기본 병합입니다.
@@ -27,6 +30,7 @@ import {
   SCOPE_LABEL,
   TRI_LABEL,
   VENDOR_LABEL,
+  REVISION_SECTION_LABEL,
   amountText,
   consistencyWarnings,
   emptyDay,
@@ -40,12 +44,13 @@ import {
   type MenuRow,
   type PlaceInfo,
   type PlaceInfoPayload,
+  type PlaceRevision,
   type PriceRow,
   type StatusKey,
   type Tri,
   type VendorType,
 } from '@/lib/placeInfo';
-import { diffPayload, parsePlaceJson, sampleJson, type ParsedPlaceJson } from '@/lib/placeJson';
+import { diffPayload, parsePlaceJson, revisionDiff, sampleJson, type DiffRow, type ParsedPlaceJson } from '@/lib/placeJson';
 import { regionFromAddress } from '@/lib/domain/normalize';
 import { todayLocal } from '@/lib/domain/dates';
 import { AddressLocator, emptyDraft, type LocationDraft } from '@/components/location/AddressLocator';
@@ -61,8 +66,11 @@ const TABS = [
   ['prices', '이용 요금'],
   ['menus', '먹거리'],
   ['json', 'JSON 입력'],
+  ['history', '변경 이력'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+/** 로그인 사용자에게 보이는 탭(JSON 일괄 입력·변경 이력은 관리자 전용) */
+const USER_TABS: Tab[] = ['basic', 'status', 'hours', 'prices', 'menus'];
 
 function useAdmin() {
   const user = useAuth((s) => s.user);
@@ -108,22 +116,34 @@ function fillSummary(s: SaunaDirectoryRow) {
 }
 
 export function AdminPlacePage() {
+  const admin = useAdmin();
+  if (admin.isLoading) return <LoadingBlock />;
+  if (!admin.data) return <EmptyState title="관리자 계정으로 로그인해 주세요." body="로그인한 사용자는 장소 상세페이지의 ‘정보 수정’에서 수정할 수 있습니다." />;
+  return <PlaceInfoEditor admin />;
+}
+
+/** 로그인 사용자 장소 정보 수정(/explore/saunas/:saunaId/edit) */
+export function PlaceEditPage() {
+  const admin = useAdmin();
+  if (admin.isLoading) return <LoadingBlock />;
+  return <PlaceInfoEditor admin={Boolean(admin.data)} />;
+}
+
+function PlaceInfoEditor({ admin }: { admin: boolean }) {
   const { saunaId = '' } = useParams();
   const [params, setParams] = useSearchParams();
-  const admin = useAdmin();
-  const sauna = useQuery({ queryKey: ['sauna', saunaId], queryFn: () => api.getSauna(saunaId), enabled: !!admin.data });
-  const info = useQuery({ queryKey: ['placeInfo', saunaId], queryFn: () => api.getPlaceInfo(saunaId), enabled: !!admin.data });
-  const tab = (TABS.some(([t]) => t === params.get('tab')) ? params.get('tab') : 'basic') as Tab;
-  if (admin.isLoading) return <LoadingBlock />;
-  if (!admin.data) return <EmptyState title="관리자 계정으로 로그인해 주세요." body="장소 정보는 관리자만 수정할 수 있습니다." />;
+  const sauna = useQuery({ queryKey: ['sauna', saunaId], queryFn: () => api.getSauna(saunaId) });
+  const info = useQuery({ queryKey: ['placeInfo', saunaId], queryFn: () => api.getPlaceInfo(saunaId) });
+  const tabs = TABS.filter(([t]) => admin || USER_TABS.includes(t));
+  const tab = (tabs.some(([t]) => t === params.get('tab')) ? params.get('tab') : 'basic') as Tab;
   if (sauna.isLoading || info.isLoading) return <LoadingBlock />;
   if (sauna.error || info.error) return <ErrorState error={sauna.error ?? info.error} onRetry={() => (sauna.refetch(), info.refetch())} />;
   if (!sauna.data || !info.data) return <EmptyState title="장소를 찾을 수 없습니다." />;
   const s = sauna.data;
   return (
-    <div className="admin-place mx-auto max-w-5xl px-4 pb-16 sm:px-5" data-testid="admin-place">
+    <div className="admin-place mx-auto max-w-5xl px-4 pb-16 sm:px-5" data-testid="admin-place" data-mode={admin ? 'admin' : 'user'}>
       <PageHeader
-        eyebrow={<Link to="/admin/places">장소 정보 관리</Link>}
+        eyebrow={admin ? <Link to="/admin/places">장소 정보 관리</Link> : '장소 정보 수정'}
         title={s.name}
         actions={
           <Link to={`/explore/saunas/${s.id}`} className="text-[13px] text-pine underline">
@@ -131,31 +151,154 @@ export function AdminPlacePage() {
           </Link>
         }
       />
-      <p className="admin-place-id num">
-        장소 ID {s.id} · {s.address ?? '주소 미등록'}
-      </p>
+      {admin ? (
+        <p className="admin-place-id num">
+          장소 ID {s.id} · {s.address ?? '주소 미등록'}
+        </p>
+      ) : (
+        <div data-testid="user-edit-notice">
+          <Notice title="저장하면 바로 반영됩니다">
+            <p>직접 확인한 정보만 입력해 주세요. 모든 변경은 편집자와 함께 기록되며, 잘못된 내용은 관리자가 이전 상태로 되돌립니다.</p>
+            <p className="mt-1 text-[12px]">이름·주소·지도 위치와 대표 그림은 여기서 바꿀 수 없습니다. 하루 30번까지 저장할 수 있습니다.</p>
+          </Notice>
+        </div>
+      )}
       <div className="admin-place-tabs no-scrollbar" role="tablist" aria-label="장소 정보 입력">
-        {TABS.map(([t, label]) => (
+        {tabs.map(([t, label]) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setParams({ tab: t }, { replace: true })} data-testid={`admin-tab-${t}`}>
             {label}
           </button>
         ))}
       </div>
       <div className="admin-place-panel">
-        {tab === 'basic' && <BasicForm key={s.updated_at} s={s} />}
+        {tab === 'basic' && <BasicForm key={s.updated_at} s={s} admin={admin} />}
         {tab === 'status' && <StatusForm key={s.updated_at} s={s} />}
         {tab === 'hours' && <HoursForm key={s.updated_at + info.dataUpdatedAt} s={s} info={info.data} />}
         {tab === 'prices' && <PricesForm key={info.dataUpdatedAt} s={s} info={info.data} />}
         {tab === 'menus' && <MenusForm key={info.dataUpdatedAt} s={s} info={info.data} />}
-        {tab === 'json' && <JsonForm s={s} info={info.data} />}
+        {tab === 'json' && admin && <JsonForm s={s} info={info.data} />}
+        {tab === 'history' && admin && <HistoryPanel s={s} />}
       </div>
     </div>
   );
 }
 
+const useInvalidatePlace = (saunaId: string) => {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['sauna', saunaId] }),
+      qc.invalidateQueries({ queryKey: ['placeInfo', saunaId] }),
+      qc.invalidateQueries({ queryKey: ['placeRevisions', saunaId] }),
+      qc.invalidateQueries({ queryKey: ['saunas'] }),
+      qc.invalidateQueries({ queryKey: ['discover'] }),
+    ]);
+};
+
+// ── 변경 이력(관리자) ─────────────────────────────────────────────────────
+function HistoryPanel({ s }: { s: SaunaDirectoryRow }) {
+  const list = useQuery({ queryKey: ['placeRevisions', s.id], queryFn: () => api.listPlaceRevisions(s.id) });
+  const invalidate = useInvalidatePlace(s.id);
+  const [target, setTarget] = useState<{ rev: PlaceRevision; later: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (list.isLoading) return <LoadingBlock />;
+  if (list.error) return <ErrorState error={list.error} onRetry={() => list.refetch()} />;
+  const revs = list.data ?? [];
+  const revert = async () => {
+    if (!target) return;
+    setBusy(true);
+    try {
+      await api.revertPlaceRevision(target.rev.id);
+      await invalidate();
+      toast.show('변경 직전 상태로 되돌렸습니다. 되돌린 내용도 이력에 남았습니다.');
+      setTarget(null);
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!revs.length) return <EmptyState title="아직 변경 기록이 없습니다." body="이 기능을 적용한 뒤 저장된 변경부터 기록됩니다." />;
+  return (
+    <div className="admin-history" data-testid="history-list">
+      <p className="admin-help">최신순입니다. ‘이 변경 전으로 되돌리기’는 그 변경 직전 상태로 복원하므로, 그 뒤에 저장된 변경도 함께 되돌아갑니다. 되돌린 내용도 새 기록으로 남아 다시 되돌릴 수 있습니다.</p>
+      <ol>
+        {revs.map((r, i) => (
+          <RevisionItem key={r.id} r={r} index={i} onRevert={() => setTarget({ rev: r, later: i })} />
+        ))}
+      </ol>
+      <ConfirmDialog
+        open={!!target}
+        onClose={() => setTarget(null)}
+        title="이 변경 전으로 되돌릴까요?"
+        body={target ? `${new Date(target.rev.created_at).toLocaleString('ko-KR')} ${editorText(target.rev)}의 변경 직전 상태로 복원합니다.${target.later > 0 ? ` 그 뒤에 저장된 변경 ${target.later}건도 함께 되돌아갑니다.` : ''}` : ''}
+        confirmLabel="되돌리기"
+        danger
+        loading={busy}
+        onConfirm={revert}
+      />
+    </div>
+  );
+}
+
+const editorText = (r: PlaceRevision) => (r.editor_id ? `${r.editor_name ?? '이름 없음'}${r.editor_username ? ` (@${r.editor_username})` : ''}` : '탈퇴한 사용자');
+
+function RevisionItem({ r, index, onRevert }: { r: PlaceRevision; index: number; onRevert: () => void }) {
+  const [open, setOpen] = useState(index === 0);
+  const rows: DiffRow[] = useMemo(() => revisionDiff(r.before, r.after), [r]);
+  return (
+    <li className={cn('admin-rev', r.reverted_at && 'is-reverted')} data-testid="history-item" data-kind={r.kind}>
+      <div className="admin-rev-head">
+        <span className="num">{new Date(r.created_at).toLocaleString('ko-KR')}</span>
+        <b>{editorText(r)}</b>
+        {r.editor_is_admin && <span className="explorer-badge">관리자</span>}
+        {r.kind === 'revert' && <span className="explorer-badge is-visited">되돌리기</span>}
+        {r.reverted_at && <span className="explorer-badge">되돌려짐</span>}
+        <span className="text-mute">{r.sections.map((k) => REVISION_SECTION_LABEL[k]).join(' · ') || '변경 없음'}</span>
+      </div>
+      <div className="admin-rev-actions">
+        <Button size="sm" variant="ghost" onClick={() => setOpen((x) => !x)}>
+          {open ? '변경 내용 접기' : `변경 내용 ${rows.length}건 보기`}
+        </Button>
+        <Button size="sm" onClick={onRevert} data-testid="history-revert">
+          이 변경 전으로 되돌리기
+        </Button>
+      </div>
+      {open && (
+        <div className="admin-diff">
+          {rows.length === 0 ? (
+            <p className="admin-help">표시할 차이가 없습니다.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>구역</th>
+                  <th>항목</th>
+                  <th>변경 전</th>
+                  <th>변경 후</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((x, i) => (
+                  <tr key={i} className={`is-${x.kind}`}>
+                    <td>{x.section}</td>
+                    <td>{x.label}</td>
+                    <td>{x.before}</td>
+                    <td>{x.after}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** 공통 저장: 값 검사 → 서버 저장 → 공개 화면 캐시 갱신 */
 function useSave(saunaId: string) {
-  const qc = useQueryClient();
+  const invalidate = useInvalidatePlace(saunaId);
   const [busy, setBusy] = useState(false);
   const save = async (payload: PlaceInfoPayload, done = '저장했습니다.') => {
     const errors = validatePayload(payload);
@@ -165,14 +308,9 @@ function useSave(saunaId: string) {
     }
     setBusy(true);
     try {
-      const r = await api.adminSavePlaceInfo(saunaId, payload);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['sauna', saunaId] }),
-        qc.invalidateQueries({ queryKey: ['placeInfo', saunaId] }),
-        qc.invalidateQueries({ queryKey: ['saunas'] }),
-        qc.invalidateQueries({ queryKey: ['discover'] }),
-      ]);
-      toast.show(done);
+      const r = await api.savePlaceInfo(saunaId, payload);
+      await invalidate();
+      toast.show(r.revision_id === null ? '바뀐 내용이 없습니다.' : done);
       return r;
     } catch (e) {
       toast.error(e);
@@ -187,7 +325,7 @@ function useSave(saunaId: string) {
 const nn = (v: string) => (v.trim() ? v.trim() : null);
 
 // ── 기본 정보 ─────────────────────────────────────────────────────────────
-function BasicForm({ s }: { s: SaunaDirectoryRow }) {
+function BasicForm({ s, admin }: { s: SaunaDirectoryRow; admin: boolean }) {
   const { save, busy } = useSave(s.id);
   const [f, setF] = useState({
     name: s.name,
@@ -205,7 +343,7 @@ function BasicForm({ s }: { s: SaunaDirectoryRow }) {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const submit = () => {
     const basic: PlaceInfoPayload['basic'] = {
-      name: f.name.trim(),
+      ...(admin ? { name: f.name.trim() } : {}),
       phone: nn(f.phone),
       website: nn(f.website),
       instagram_url: nn(f.instagram_url),
@@ -229,6 +367,14 @@ function BasicForm({ s }: { s: SaunaDirectoryRow }) {
   };
   return (
     <form className="admin-form" onSubmit={(e) => (e.preventDefault(), submit())}>
+      {!admin ? (
+        <Field label="장소명 · 주소" hint="이름·주소·지도 위치는 관리자(또는 처음 등록한 사람)만 바꿀 수 있습니다. 틀렸다면 상세페이지에서 신고해 주세요.">
+          <p className="admin-readonly">
+            {s.name} · {[s.address, s.detail_address].filter(Boolean).join(' ') || '주소 미등록'}
+          </p>
+        </Field>
+      ) : (
+        <>
       <Field label="장소명" htmlFor="ap-name">
         <Input id="ap-name" value={f.name} onChange={set('name')} maxLength={80} required />
       </Field>
@@ -247,6 +393,8 @@ function BasicForm({ s }: { s: SaunaDirectoryRow }) {
           </Button>
         )}
       </Field>
+        </>
+      )}
       <div className="admin-grid">
         <Field label="연락처" htmlFor="ap-phone" optional>
           <Input id="ap-phone" value={f.phone} onChange={set('phone')} inputMode="tel" maxLength={40} placeholder="02-000-0000" />

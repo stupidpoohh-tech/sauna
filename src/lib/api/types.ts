@@ -20,7 +20,7 @@ import type {
   Category,
 } from '../types';
 import type { PlanData } from '../floorplan/types';
-import type { AmenityKey, FeatureKey, PlaceInfo, PlaceInfoPayload, PriceBand, SaveResult } from '../placeInfo';
+import type { AmenityKey, FeatureKey, PlaceInfo, PlaceInfoPayload, PlaceRevision, PriceBand, SaveResult } from '../placeInfo';
 import type { DiscoverMetric, DiscoverReview, DiscoverSauna, DiscoverSaunaQuery, PublicReviewQuery, MyProfile, MyReview, Paged, PrivacySettings, ProfilePatch, ProfilePlace, ProfilePlan, ProfileReview, ProfileSearchRow, PublicProfile, PublicReview, ReviewInput, ReviewSort, SaunaOrder } from '../social';
 
 export interface SessionUser {
@@ -101,8 +101,12 @@ export interface AtlasApi {
   updateSauna(id: string, patch: Partial<SaunaInput> & { operating_status?: Sauna['operating_status'] }): Promise<void>;
   /** 공개 장소의 운영시간·요금·메뉴 */
   getPlaceInfo(saunaId: string): Promise<PlaceInfo>;
-  /** 관리자 전용: 기본 정보·시설·운영시간·요금·메뉴 일괄 저장(서버가 관리자 여부와 값을 다시 검사) */
-  adminSavePlaceInfo(saunaId: string, payload: PlaceInfoPayload): Promise<SaveResult>;
+  /** 로그인 사용자: 장소 정보 저장(바로 반영, 저장 전후 상태를 변경 기록으로 남김). 이름·주소·위치·숨긴 장소는 관리자만. */
+  savePlaceInfo(saunaId: string, payload: PlaceInfoPayload): Promise<SaveResult>;
+  /** 관리자: 장소 정보 변경 기록(최신순) */
+  listPlaceRevisions(saunaId: string): Promise<PlaceRevision[]>;
+  /** 관리자: 선택한 변경 직전 상태로 되돌리기(이후 변경도 함께 되돌아감). 되돌리기도 기록됨 */
+  revertPlaceRevision(revisionId: string): Promise<{ revision_id: string; later_changes_undone: number }>;
 
   // public plans
   listPublications(saunaId: string, sort: PublicationSort): Promise<Publication[]>;

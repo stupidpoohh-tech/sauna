@@ -24,7 +24,7 @@ import type {
   Wishlist,
 } from '../types';
 import { DEFAULT_PRIVACY, DISCOVERY_MIN, REVIEW_MAX, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type PublicReview, type AvatarKey, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type PublicProfile, type ReviewInput, type ReviewSort, USERNAME_RE } from '../social';
-import { UNKNOWN_INFO, bathPriceOf, is24h, mergeMenus, mergePrices, openAt, priceBandOf, validatePayload, type PlaceInfo, type PlaceInfoPayload, type SaveResult, type StatusKey } from '../placeInfo';
+import { UNKNOWN_INFO, bathPriceOf, is24h, mergeMenus, mergePrices, openAt, priceBandOf, validatePayload, type PlaceInfo, type PlaceInfoPayload, type PlaceRevision, type PlaceSnapshot, type SaveResult, type StatusKey } from '../placeInfo';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 const KEY = 'sauna-atlas:local:v1';
@@ -74,7 +74,12 @@ interface Db {
   batches: Batch[];
   /** 장소별 운영시간·요금·메뉴(서버의 sauna_hours·sauna_prices·sauna_menus) */
   info?: Record<string, PlaceInfo>;
+  /** 장소 정보 변경 기록(서버 place_info_revisions) */
+  revisions?: (PlaceRevision & { sauna_id: string })[];
 }
+
+/** 서버 place_info_snapshot의 columns와 같은 열 */
+const SNAPSHOT_COLUMNS = ['women_only', 'is_private', 'outdoor_bath', 'fire_kiln', 'restaurant', 'snack_bar', 'lounge', 'sleeping_room', 'parking', 'body_scrub', 'massage', 'instagram_url', 'reservation_policy', 'information_notes', 'information_source', 'hours_notes', 'closure_rules', 'phone', 'website', 'opening_hours', 'admission_fee', 'operating_status', 'last_verified_at', 'name', 'address', 'parcel_address', 'detail_address', 'region', 'latitude', 'longitude', 'location_status', 'location_source'] as const;
 
 const now = () => new Date().toISOString();
 const uuid = () =>
@@ -86,6 +91,7 @@ function emptyDb(): Db {
   return {
     profile: { id: LOCAL_USER.id, display_name: '로컬 사용자' },
     privacy: { ...DEFAULT_PRIVACY },
+    statsSince: now(),
     saunas: [],
     places: [],
     visits: [],
@@ -219,7 +225,7 @@ export class LocalApi implements AtlasApi {
   private directoryRow(db: Db, s: Sauna): SaunaDirectoryRow {
     const pubs = db.publications.filter((p) => p.sauna_id === s.id && p.status === 'published');
     const visible = db.reviews.filter((r) => r.sauna_id === s.id && r.status === 'published' && this.hasVisit(db, s.id));
-    const rated = visible.filter((r) => r.is_rating_public).map(() => this.placeRating(db, s.id)).filter((x): x is number => x != null);
+    const rated = visible.map(() => this.placeRating(db, s.id)).filter((x): x is number => x != null);
     const info = db.info?.[s.id] ?? { hours: [], prices: [], menus: [] };
     const rep = info.prices.find((p) => p.is_representative && (p.amount != null || p.min_amount != null)) ?? null;
     const bath = bathPriceOf(rep);
@@ -356,11 +362,51 @@ export class LocalApi implements AtlasApi {
     return this.query((db) => db.info?.[saunaId] ?? { hours: [], prices: [], menus: [] });
   }
 
-  /** 서버 admin_save_place_info와 같은 규칙(구역·키 단위 부분 업데이트, merge/replace, 대표 요금 1개). */
-  async adminSavePlaceInfo(saunaId: string, p: PlaceInfoPayload): Promise<SaveResult> {
+  private snapshot(db: Db, saunaId: string): PlaceSnapshot {
+    const s = db.saunas.find((x) => x.id === saunaId) as unknown as Record<string, unknown>;
+    const info = db.info?.[saunaId] ?? { hours: [], prices: [], menus: [] };
+    return clone({ columns: Object.fromEntries(SNAPSHOT_COLUMNS.map((k) => [k, s[k] ?? null])), hours: info.hours, prices: info.prices, menus: info.menus });
+  }
+
+  private restore(db: Db, saunaId: string, snap: PlaceSnapshot) {
+    const s = db.saunas.find((x) => x.id === saunaId)!;
+    Object.assign(s, clone(snap.columns), { updated_at: now() });
+    s.normalized_name = normalizeName(s.name);
+    (db.info ??= {})[saunaId] = clone({ hours: snap.hours, prices: snap.prices, menus: snap.menus });
+  }
+
+  private record(db: Db, saunaId: string, before: PlaceSnapshot, extra: Partial<PlaceRevision> = {}): string | null {
+    const after = this.snapshot(db, saunaId);
+    const sections = (['columns', 'hours', 'prices', 'menus'] as const).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    if (!sections.length && extra.kind !== 'revert') return null;
+    const id = uuid();
+    (db.revisions ??= []).unshift({ id, sauna_id: saunaId, kind: 'edit', created_at: now(), editor_id: LOCAL_USER.id, editor_name: db.profile.display_name, editor_username: db.profile.username ?? null, editor_is_admin: true, sections: [...sections], before, after, reverts_revision_id: null, reverted_at: null, ...extra });
+    return id;
+  }
+
+  async listPlaceRevisions(saunaId: string): Promise<PlaceRevision[]> {
+    return this.query((db) => (db.revisions ?? []).filter((r) => r.sauna_id === saunaId));
+  }
+
+  async revertPlaceRevision(revisionId: string) {
+    return this.write((db) => {
+      const rev = db.revisions?.find((r) => r.id === revisionId);
+      if (!rev) throw new ApiError('변경 기록을 찾을 수 없습니다.', 'not_found');
+      const later = db.revisions!.filter((r) => r.sauna_id === rev.sauna_id && r.created_at > rev.created_at).length;
+      const before = this.snapshot(db, rev.sauna_id);
+      this.restore(db, rev.sauna_id, rev.before);
+      const id = this.record(db, rev.sauna_id, before, { kind: 'revert', reverts_revision_id: rev.id })!;
+      rev.reverted_at = now();
+      return { revision_id: id, later_changes_undone: later };
+    });
+  }
+
+  /** 서버 save_place_info와 같은 규칙(구역·키 단위 부분 업데이트, merge/replace, 대표 요금 1개, 저장 전후 기록). */
+  async savePlaceInfo(saunaId: string, p: PlaceInfoPayload): Promise<SaveResult> {
     return this.write((db) => {
       const s = db.saunas.find((x) => x.id === saunaId);
       if (!s) throw new ApiError('장소를 찾을 수 없습니다.', 'not_found');
+      const before = this.snapshot(db, saunaId);
       const errors = validatePayload(p);
       if (errors.length) throw new ApiError(errors[0], 'validation');
       const info = (db.info ??= {})[saunaId] ?? { hours: [], prices: [], menus: [] };
@@ -400,7 +446,7 @@ export class LocalApi implements AtlasApi {
       }
       db.info[saunaId] = info;
       s.updated_at = now();
-      return res;
+      return { ...res, revision_id: this.record(db, saunaId, before) };
     });
   }
 

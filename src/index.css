@@ -240,3 +240,9 @@
   .member-pass header { padding-inline: 10px; }
   .member-pass > .pixel-art { max-width: 64px; max-height: 64px; }
 }
+
+/* 핀 위 이름표 */
+.atlas-marker { flex-direction:column; align-items:center; justify-content:flex-end; }
+.atlas-marker-label { max-width:132px; margin-bottom:3px; padding:2px 7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border:1px solid #103B73; border-radius:6px; background:#fff; color:#103B73; font-size:12px; font-weight:700; line-height:16px; box-shadow:0 1px 2px #103b7326; pointer-events:none; }
+.atlas-marker[data-selected=true] .atlas-marker-label { border-color:#ED4037; color:#B5202A; }
+.atlas-marker[data-label=hidden] .atlas-marker-label { display:none; }

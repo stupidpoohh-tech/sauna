@@ -118,6 +118,13 @@ export async function createAtlasMap(container, signal, deselect, options = {}) 
       valid(points).forEach(p => bounds.extend([p.lng, p.lat]));
       if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 32, maxZoom: valid(points).length === 1 ? 13 : 15, duration: 0 });
     },
+    view(cb) {
+      const emit = () => { const b = map.getBounds(); cb({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth(), zoom: map.getZoom() }); };
+      map.on('moveend', emit);
+      map.on('resize', emit);
+      emit();
+      return () => { map.off('moveend', emit); map.off('resize', emit); };
+    },
     markers(points, render) {
       let markers = [];
       const clear = () => { markers.forEach(m => m.remove()); markers = []; };
@@ -130,11 +137,24 @@ export async function createAtlasMap(container, signal, deselect, options = {}) 
           if (!groups.has(key)) groups.set(key, []);
           groups.get(key).push(p);
         }
-        for (const [cell, group] of groups) {
+        // 이름표 겹침 방지: 선택된 핀을 먼저 두고, 이미 놓인 이름표와 겹치는 이름표는 숨깁니다(핀은 그대로).
+        const placed = [];
+        const order = [...groups].sort(([, a], [, b]) => (b.length === 1 && b[0].selected ? 1 : 0) - (a.length === 1 && a[0].selected ? 1 : 0));
+        for (const [cell, group] of order) {
           const p = group[0];
           let element;
-          if (group.length === 1) element = render(p);
-          else {
+          if (group.length === 1) {
+            element = render(p);
+            const label = element.querySelector('.atlas-marker-label');
+            if (label) {
+              const xy = map.project([p.lng, p.lat]);
+              const w = Math.min(132, [...(label.textContent || '')].length * 12 + 14), h = 22;
+              const box = { x1: xy.x - w / 2, x2: xy.x + w / 2, y1: xy.y - 52 - h, y2: xy.y - 50 };
+              const hit = placed.some(o => box.x1 < o.x2 && box.x2 > o.x1 && box.y1 < o.y2 && box.y2 > o.y1);
+              if (hit) element.dataset.label = 'hidden';
+              else placed.push(box, { x1: xy.x - 22, x2: xy.x + 22, y1: xy.y - 50, y2: xy.y });
+            }
+          } else {
             element = document.createElement('button');
             element.type = 'button';
             element.className = 'atlas-cluster';

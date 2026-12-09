@@ -6,6 +6,8 @@
  * - 홈 안의 지도는 두 손가락으로 조작(페이지 스크롤과 충돌 방지)하고, 전체화면에서는 한 손가락으로 조작합니다.
  *   전체화면은 같은 지도 인스턴스를 CSS로 확장하므로 검색어·필터·지도 위치가 그대로 유지됩니다.
  * - 위치 권한은 '내 주변'을 누를 때만 요청합니다.
+ * - PC(1024px 이상)에서는 왼쪽 목록이 지금 지도에 보이는 범위의 목욕탕만 보여 줍니다(이동·확대 시 갱신).
+ *   그보다 좁은 화면은 처음 몇 곳만 보이고 ‘더 보기’로 펼칩니다.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -15,7 +17,8 @@ import { api } from '@/lib/api';
 import type { SaunaDirectoryRow } from '@/lib/types';
 import type { SaunaListOrder } from '@/lib/api/types';
 import { AMENITIES, FEATURES, PRICE_BANDS, repPriceText, type AmenityKey, type FeatureKey, type PriceBand } from '@/lib/placeInfo';
-import { AtlasMap, type MapPoint, type MapStatus } from '@/components/map/AtlasMap';
+import { AtlasMap, type MapPoint, type MapStatus, type MapView } from '@/components/map/AtlasMap';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { PlaceTypeArtwork } from '@/components/PlaceTypeArtwork';
 import { categoryLabel, FeatureTags, OperatingTag, saunaRegion } from '@/components/SaunaBits';
 import { Button, ButtonLink, Chip, EmptyState, ErrorState, IconButton, LoadingBlock, Select, Sheet } from '@/components/ui';
@@ -29,7 +32,7 @@ import { toast } from '@/stores/toast';
 import { cn } from '@/lib/cn';
 
 type Sort = SaunaListOrder | 'distance';
-const SORT_LABEL: Record<Sort, string> = { name: '이름순', distance: '거리순', price_asc: '기본 목욕료 낮은 순', price_desc: '기본 목욕료 높은 순', rating: '공개 평균 평점순', reviews: '평가 수순', recent: '신규 등록순' };
+const SORT_LABEL: Record<Sort, string> = { name: '이름순', distance: '거리순', price_asc: '기본 목욕료 낮은 순', price_desc: '기본 목욕료 높은 순', rating: '평균 평점순', reviews: '평가 수순', recent: '신규 등록순' };
 const OPS = [
   ['open', '현재 영업 중'],
   ['24h', '24시간'],
@@ -37,6 +40,12 @@ const OPS = [
 ] as const;
 type Op = (typeof OPS)[number][0];
 const PAGE = 30;
+/** 좁은 화면에서 처음 보이는 수와 ‘더 보기’ 한 번에 늘어나는 수 */
+const MOBILE_FIRST = 5;
+const MOBILE_STEP = 10;
+
+const inView = (v: MapView, s: SaunaDirectoryRow) =>
+  s.latitude != null && s.longitude != null && s.latitude >= v.south && s.latitude <= v.north && (v.west <= v.east ? s.longitude >= v.west && s.longitude <= v.east : s.longitude >= v.west || s.longitude <= v.east);
 
 function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const r = Math.PI / 180;
@@ -166,7 +175,12 @@ export function BathhouseExplorer() {
   const [panel, setPanel] = useState(false);
   const [mapStatus, setMapStatus] = useState<MapStatus>('loading');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [shown, setShown] = useState(PAGE);
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  const first = desktop ? PAGE : MOBILE_FIRST;
+  const step = desktop ? PAGE : MOBILE_STEP;
+  const [shown, setShown] = useState(first);
+  const [view, setView] = useState<MapView | null>(null);
+  const [refit, setRefit] = useState(0);
   const [locating, setLocating] = useState(false);
   const my = useMyAtlas();
 
@@ -203,10 +217,13 @@ export function BathhouseExplorer() {
       .map((x) => x.s);
   }, [all, f.region, f.district, sort, origin]);
   const points: MapPoint[] = useMemo(() => list.filter((s) => s.latitude != null).map((s) => ({ id: s.id, lat: s.latitude!, lng: s.longitude!, title: s.name })), [list]);
+  // PC: 지도에 보이는 범위만 목록에 표시합니다. 지도를 못 불러오면 전체 목록을 보여 줍니다.
+  const areaMode = desktop && mapStatus === 'ready' && view !== null;
+  const rows = useMemo(() => (areaMode ? list.filter((s) => inView(view!, s)) : list), [areaMode, list, view]);
   const selected = list.find((s) => s.id === selectedId) ?? null;
   const mine = useMemo(() => new Map((user ? my.atlas?.summaries : [])?.filter((s) => s.place.sauna_id).map((s) => [s.place.sauna_id!, s]) ?? []), [my.atlas, user]);
 
-  useEffect(() => setShown(PAGE), [q, filterKey, f.region, f.district, sort]);
+  useEffect(() => setShown(first), [q, filterKey, f.region, f.district, sort, first]);
   useEffect(() => {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false);
@@ -299,7 +316,7 @@ export function BathhouseExplorer() {
               </p>
             </div>
           )}
-          <AtlasMap points={points} variant="public" selectedId={selectedId} onSelect={setSelectedId} onStatus={setMapStatus} fitKey={`${q}|${filterKey}|${f.region}|${f.district}`} cooperative={!full} />
+          <AtlasMap points={points} variant="public" selectedId={selectedId} onSelect={setSelectedId} onStatus={setMapStatus} fitKey={`${q}|${filterKey}|${f.region}|${f.district}|${refit}`} cooperative={!full} onView={desktop ? setView : undefined} />
           {mapStatus === 'ready' && !full && (
             <button type="button" className="explorer-expand" onClick={() => setFull(true)} aria-label="지도 전체화면" data-testid="map-fullscreen">
               <Maximize2 className="size-4" /> 크게 보기
@@ -314,8 +331,16 @@ export function BathhouseExplorer() {
         </div>
         <div className="explorer-list">
           <div className="explorer-list-head">
-            <p className="num" data-testid="explorer-count">
-              목욕탕 {list.length.toLocaleString('ko-KR')}곳{list.length > points.length && ` · 위치 미확인 ${list.length - points.length}곳`}
+            <p className="num" data-testid="explorer-count" data-mode={areaMode ? 'area' : 'all'}>
+              {areaMode ? (
+                <>
+                  지도 영역 {rows.length.toLocaleString('ko-KR')}곳 · 전체 {list.length.toLocaleString('ko-KR')}곳
+                </>
+              ) : (
+                <>
+                  목욕탕 {list.length.toLocaleString('ko-KR')}곳{list.length > points.length && ` · 위치 미확인 ${list.length - points.length}곳`}
+                </>
+              )}
             </p>
             <Select value={sort} onChange={(e) => set({ sort: e.target.value === 'name' ? null : e.target.value })} aria-label="정렬" className="h-9 w-auto" data-testid="explorer-sort">
               {sorts.map((k) => (
@@ -345,18 +370,29 @@ export function BathhouseExplorer() {
                 )
               }
             />
+          ) : rows.length === 0 ? (
+            <div className="explorer-area-empty" data-testid="area-empty">
+              <p>지금 보이는 지도 영역에 목욕탕이 없습니다.</p>
+              <p className="text-mute">지도를 옮기거나 축소해 보세요.{list.length > points.length && ` 위치 미확인 ${list.length - points.length}곳은 지도에 표시되지 않습니다.`}</p>
+              {points.length > 0 && (
+                <Button size="sm" onClick={() => setRefit((n) => n + 1)} data-testid="area-fit">
+                  검색 결과 {points.length}곳이 보이게 지도 맞추기
+                </Button>
+              )}
+            </div>
           ) : (
             <>
               <ul className="explorer-rows" data-testid="sauna-list">
-                {list.slice(0, shown).map((s) => (
+                {rows.slice(0, shown).map((s) => (
                   <SaunaRow key={s.id} s={s} visits={mine.get(s.id)?.visitCount ?? 0} planned={Boolean(mine.get(s.id)?.wishlist)} distance={sort === 'distance' && origin && s.latitude != null ? distanceKm(origin, { lat: s.latitude, lng: s.longitude! }) : null} />
                 ))}
               </ul>
-              {shown < list.length && (
-                <button type="button" className="explorer-more" onClick={() => setShown((n) => n + PAGE)}>
-                  {Math.min(PAGE, list.length - shown)}곳 더 보기
+              {shown < rows.length && (
+                <button type="button" className="explorer-more" onClick={() => setShown((n) => n + step)} data-testid="explorer-more">
+                  더 보기 <span className="num">({(rows.length - shown).toLocaleString('ko-KR')}곳 남음)</span>
                 </button>
               )}
+              {areaMode && list.length > points.length && <p className="explorer-filter-note">위치 미확인 {list.length - points.length}곳은 지도에 표시되지 않아 목록에서도 빠집니다.</p>}
             </>
           )}
         </div>

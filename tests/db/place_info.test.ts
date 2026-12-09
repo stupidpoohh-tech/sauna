@@ -1,6 +1,6 @@
 /**
  * 장소 정보 고도화(20261212000000_place_info.sql) 통합 테스트.
- * 비로그인 · 일반 사용자(등록자 포함) · 관리자를 구분해 공개 조회, 관리자 전용 쓰기, 부분 업데이트,
+ * 비로그인 · 일반 사용자(등록자 포함) · 관리자를 구분해 공개 조회, 직접 쓰기 차단, 부분 업데이트,
  * 반복 저장 중복 방지, 대표 가격·가격대, 영업 판정(Asia/Seoul, 익일 종료, 월 단위 휴무)을 검사합니다.
  * 실행: bash tests/db/reset.sh && REQUIRE_DB=1 npm run test:db
  */
@@ -81,8 +81,7 @@ describe.skipIf(!available)('database: 장소 정보 고도화', () => {
     expect(row.is_24h).toBe(false);
   });
 
-  it('일반 사용자·비로그인은 관리자 저장 RPC와 정보 표에 쓸 수 없음', async () => {
-    await denied(save(USER, S, { status: { outdoor_bath: 'yes' } }));
+  it('비로그인은 저장 불가, 일반 사용자도 정보 표에 직접 쓸 수 없음(저장은 기록이 남는 함수로만)', async () => {
     await denied(save(null, S, { status: { outdoor_bath: 'yes' } }));
     await denied(as(USER, `insert into public.sauna_prices (sauna_id, name, amount) values ($1, '위조', 1)`, [S]));
     await denied(as(USER, `insert into public.sauna_menus (sauna_id, category, name) values ($1, 'drink', '위조')`, [S]));

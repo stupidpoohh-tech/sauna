@@ -1,7 +1,7 @@
 /**
  * MY 안의 공개 관련 화면.
  *  - /my/profile : 프로필 편집(닉네임·공개 아이디·프로필 그림·한줄 소개) + 공개 프로필 미리보기
- *  - /my/privacy : 개인정보 공개 설정(모두 비공개가 기본) + 장소별 공개 프로필 표시
+ *  - /my/privacy : 개인정보 공개 설정(새 계정은 모두 공개·집계 동의가 기본, 언제든 끌 수 있음) + 장소별 공개 프로필 표시
  *  - /my/reviews : 나의 평점·한줄평 목록
  */
 import { useEffect, useState } from 'react';
@@ -191,7 +191,7 @@ export function PrivacyPage() {
     <div className="mx-auto max-w-xl px-5 pb-16 lg:px-8">
       <PageHeader eyebrow={<Link to="/my">MY</Link>} title="개인정보 공개 설정" className="px-0 lg:px-0" />
       <Notice>
-        모든 항목은 꺼진 상태가 기본입니다. 개인 메모·지출·방문 날짜와 시간·한탕 계획은 어떤 설정에서도 공개되지 않습니다.
+        새 계정은 아래 항목이 모두 켜진 상태로 시작합니다(한탕 소식 공유 제외). 원하지 않는 항목은 언제든 끌 수 있습니다. 개인 메모·지출·방문 날짜와 시간·한탕 계획은 어떤 설정에서도 공개되지 않습니다.
       </Notice>
       <ul className="mt-4" data-testid="privacy-settings">
         {PRIVACY_ITEMS.map((it) => {

@@ -149,6 +149,9 @@ export function SignupPage() {
         <Field label="비밀번호" htmlFor="password" error={pwErr} hint="8자 이상">
           <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
+        <p className="text-[12px] leading-relaxed text-mute" data-testid="signup-privacy-note">
+          가입하면 공개 프로필(방문한 목욕탕·횟수·공개 평점·한줄평·공개 도면)과 목욕탕 방문 통계 집계가 켜진 상태로 시작합니다. 방문 날짜·메모·지출은 공개되지 않으며, MY › 공개 설정에서 언제든 끌 수 있습니다.
+        </p>
         {error && <Notice tone="error">{error}</Notice>}
         <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!name.trim() || !email || password.length < 8}>
           가입하기

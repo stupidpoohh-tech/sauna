@@ -29,7 +29,7 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { MyHomePage } from '@/pages/MyHomePage';
 import { EditorNewPage } from '@/pages/EditorNewPage';
 import { AdminIllustrations } from '@/pages/AdminIllustrations';
-import { AdminPlacePage, AdminPlacesPage } from '@/pages/AdminPlacePage';
+import { AdminPlacePage, AdminPlacesPage, PlaceEditPage } from '@/pages/AdminPlacePage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { NotFoundPage, SetupRequiredPage } from '@/pages/MiscPages';
 
@@ -104,6 +104,7 @@ const router = createBrowserRouter([
           { path: '/users/:username', element: <ProfilePage /> },
           { path: '/explore/saunas/:saunaId', element: <PublicSaunaPage /> },
           { path: '/explore/saunas/:saunaId/compare', element: <ComparePage /> },
+          { path: '/explore/saunas/:saunaId/edit', element: auth(<PlaceEditPage />) },
           { path: '/explore/plans/:publicationId', element: <PublicationPage /> },
           { path: '/auth/login', element: <LoginPage /> },
           { path: '/auth/signup', element: <SignupPage /> },

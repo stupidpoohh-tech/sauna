@@ -33,14 +33,14 @@
 - `is_rating_public`, `is_review_public`을 따로 고르며 새 리뷰는 둘 다 꺼짐이 기본입니다. 기존 리뷰는 원래 공개되던 상태 그대로 이관했습니다(평점이 있으면 평점 공개, 내용이 있으면 한줄평 공개).
 - **방문 완료 필수**: 새 리뷰 작성·내용 수정·공개 전환은 오늘(KST) 이전 방문이 있어야 하며 서버 트리거가 검사합니다(`completed visit required`).
 - 마지막 방문을 지우면 리뷰는 지우지 않고 `visit_verified=false`가 되어 공개 목록·평균에서 빠집니다. 방문을 다시 기록하면 복귀합니다.
-- 공개 평균: 공개로 고른 평점만, 소수 1자리. 평가가 없으면 점수 자체를 표시하지 않습니다(0점 표기 없음). 표시는 PNG 평점 에셋(한탕 마크)을 씁니다.
+- 평균 평점(`sauna_review_stats`, `20261214000000` 이후): 평점 공개 여부와 관계없이 방문이 확인된(`visit_verified`) 게시 상태 평점 전체의 평균, 소수 1자리. 개별 평점·작성자는 공개로 고른 것만 보입니다. 탕방 ‘추천’도 같은 값(평가 3명 이상)을 씁니다. 평가가 없으면 점수 자체를 표시하지 않습니다(0점 표기 없음). 표시는 PNG 평점 에셋(한탕 마크)을 씁니다.
 - 공개 목록(`sauna_reviews`): 최신 / 평점 높은 순 / 낮은 순, 처음 5개 후 10개씩. 작성자 아바타 38px, 공개 프로필일 때만 프로필 링크, 작성·수정일은 방문일과 분리 표기, 신고 버튼(본인 글 제외).
 - 관리자는 평점을 수정할 수 없고 숨김/복구만 합니다.
 
 ## 3. 공개 프로필과 공개 설정
 
 - `profiles`에 `username`(영문 소문자·숫자·_ 3~20자, 고유), `avatar_key`(캐릭터 6종, 사진 업로드 없음), `bio`(80자), `moderation_status` 추가.
-- `profile_privacy_settings`(본인만 읽고 씀): `is_public`, `is_searchable`, `show_visited_places`, `show_total_visit_count`, `show_place_visit_count`, `show_ratings`, `show_reviews`, `show_public_floorplans`, `share_activity`(Phase 2용, 화면에서 ‘준비 중’으로 선택 불가). **모두 false가 기본**이고 설정 행이 없으면 비공개로 취급합니다.
+- `profile_privacy_settings`(본인만 읽고 씀): `is_public`, `is_searchable`, `show_visited_places`, `show_total_visit_count`, `show_place_visit_count`, `show_ratings`, `show_reviews`, `show_public_floorplans`, `share_activity`(Phase 2용, 화면에서 ‘준비 중’으로 선택 불가). 새 계정은 가입 시(`handle_new_user`) 설정 행이 만들어지며 **`share_activity`를 뺀 모든 항목과 방문 통계 집계(`share_visit_stats`, `visit_stats_include_past`)가 켜짐**으로 시작합니다(`20261214000000_privacy_defaults_rating_stats.sql`). 그 전에 가입해 설정 행이 없던 계정은 당시 상태(모두 꺼짐)를 행으로 고정해 바뀌지 않습니다. 설정 행이 없으면 여전히 비공개로 취급합니다. 가입 화면에 이 기본값을 안내합니다.
 - 장소별 숨김: `user_places.hidden_from_profile`. 숨긴 장소는 공개 도감·지도·한줄평·도면 목록과 누적 횟수에서 빠집니다.
 - 공개 프로필 탭: 도감 / 한탕지도 / 한줄평 / 도면(켠 항목만). 공개 목욕권은 공개한 수치만 보이고 공개 수치가 없으면 목욕권을 숨깁니다.
 - 없는 아이디와 비공개 프로필은 같은 화면으로 보여 존재 여부가 드러나지 않습니다.
