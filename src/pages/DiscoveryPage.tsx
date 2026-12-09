@@ -314,7 +314,7 @@ function RecommendTab() {
   const rated = useQuery({ queryKey: ['discover', 'saunas', 'rating', 'all', 'top'], queryFn: () => api.discoverSaunas({ metric: 'rating', period: 'all', limit: 8 }) });
   const revisit = useQuery({ queryKey: ['discover', 'saunas', 'revisit', 'all', 'top'], queryFn: () => api.discoverSaunas({ metric: 'revisit', period: 'all', limit: 4 }) });
   const dir = useDirectory();
-  const plans = useQuery({ queryKey: ['pubs', 'recent', 4], queryFn: () => api.listRecentPublications(4) });
+  const plans = useQuery({ queryKey: ['sharedPlans', 'recent', 4], queryFn: () => api.listRecentSharedPlans(4) });
   const [reportId, setReportId] = useState<string | null>(null);
 
   // 같은 장소를 여러 섹션에 반복해 많아 보이게 하지 않습니다(앞 섹션에 나온 곳은 뒤 섹션에서 뺌).
@@ -411,17 +411,17 @@ function RecommendTab() {
       )}
 
       {(plans.data?.length ?? 0) > 0 && (
-        <Section title="새롭게 공개된 탕 도면" testId="discover-plans">
+        <Section title="최근 고쳐진 탕 도면" caption="한탕주의자들이 함께 고치는 층별 공동 도면" testId="discover-plans">
           <div className="discover-card-grid">
             {plans.data!.map((p) => (
-              <Link key={p.id} to={`/explore/plans/${p.id}`} className="discover-plan" data-testid="discover-plan">
+              <Link key={p.id} to={`/explore/saunas/${p.sauna_id}?tab=plans`} className="discover-plan" data-testid="discover-plan">
                 <div className="discover-plan-thumb">
-                  <PlanThumb plan={p.public_canvas_data} category={p.sauna?.category} title={p.title} />
+                  <PlanThumb plan={p.canvas_data} category={p.sauna?.category as Category | undefined} title={p.title} />
                 </div>
                 <div className="dex-card-body">
                   <h3>{p.sauna?.name ?? '목욕탕'}</h3>
-                  <p>{[p.title || '제목 없음', p.floor].filter(Boolean).join(' · ')}</p>
-                  {p.author?.display_name && <p>{p.author.display_name}</p>}
+                  <p>{[p.floor, p.title].filter(Boolean).join(' · ')}</p>
+                  <p className="num">{p.version}판{p.updated_by_name && ` · ${p.updated_by_name}`}</p>
                 </div>
               </Link>
             ))}

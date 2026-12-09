@@ -23,7 +23,7 @@ import { NewSaunaPage } from '@/pages/NewSaunaPage';
 import { VisitFormPage } from '@/pages/VisitFormPage';
 import { MyMapPage } from '@/pages/MyMapPage';
 import { MyPlacePage } from '@/pages/MyPlacePage';
-import { CollectionPage } from '@/pages/CollectionPage';
+import { CollectionEntry, CollectionPage } from '@/pages/CollectionPage';
 import { CalendarPage } from '@/pages/CalendarPage';
 import { ImportPage } from '@/pages/ImportPage';
 import { LocatePlacesPage } from '@/pages/LocatePlacesPage';
@@ -126,7 +126,7 @@ const router = createBrowserRouter([
           { path: '/my', element: auth(<MyHomePage />) },
           { path: '/my/map', element: auth(<MyMapPage />) },
           { path: '/my/saunas/:userPlaceId', element: auth(<MyPlacePage />) },
-          { path: '/my/collection', element: auth(<CollectionPage />) },
+          { path: '/my/collection', element: <CollectionEntry /> },
           { path: '/my/wishlist', element: auth(<CollectionPage initialTab="wishlist" />) },
           { path: '/my/plans', element: auth(<CollectionPage initialTab="plans" />) },
           { path: '/my/calendar', element: auth(<CalendarPage />) },

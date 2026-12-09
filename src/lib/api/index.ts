@@ -29,6 +29,9 @@ const TRACKED: Tracked = {
   createPlan: () => ['plan_create'],
   publishPlan: () => ['plan_publish'],
   clonePublication: () => ['plan_clone'],
+  // 공동 도면: 올리기(바뀐 내용이 있을 때만) · 가져오기
+  uploadSharedPlan: (_a, r) => ((r as { revision_id?: string | null })?.revision_id ? ['plan_publish', { kind: (r as { created?: boolean }).created ? 'new' : 'update' }] : null),
+  checkoutSharedPlan: (a) => ((a as unknown[])[1] ? null : ['plan_clone', { from: 'shared' }]),
   setLike: (a) => ((a as unknown[])[1] === true ? ['plan_like'] : null),
   signUp: (_a, r) => ['signup_complete', { needs_confirmation: Boolean((r as { needsConfirmation?: boolean })?.needsConfirmation) }],
   signIn: () => ['login'],

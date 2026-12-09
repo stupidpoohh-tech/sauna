@@ -1,6 +1,6 @@
 # 사용 분석 · 개발자에게 하고 싶은 말
 
-마이그레이션: `supabase/migrations/20261215000000_analytics_feedback.sql`
+마이그레이션: `supabase/migrations/20261216000000_analytics_feedback.sql`
 화면: 관리자 `/admin/analytics`(사용 분석 · 받은 의견), 사용자 `/my/settings`의 "개발자에게 하고 싶은 말"
 
 ## 1. 수집 원칙
@@ -28,7 +28,9 @@
 | `map_fullscreen` | 지도 전체화면 | |
 | `visit_create` | 한탕 완료 저장 성공 | from: form/plan |
 | `wishlist_add`, `review_save`, `place_info_save`, `sauna_register`, `import_complete` | 각 저장 성공 | |
-| `plan_create`, `plan_publish`, `plan_clone`, `plan_like` | 평면도 기능 성공 | |
+| `plan_create`, `plan_like` | 평면도 기능 성공 | |
+| `plan_publish` | 공동 도면 올리기(바뀐 내용이 있을 때) 또는 예전 공개 | kind: new/update |
+| `plan_clone` | 공동 도면 가져오기(새로 고침 제외) 또는 예전 복제 | from: shared |
 | `signup_complete` | 가입 요청 성공 | needs_confirmation |
 | `login` | 로그인 성공 | |
 | `intro_confirm` | 첫 접속 안내 "확인했습니다" | |

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useBlocker, useNavigate, useParams } from 'react-router';
+import { useBlocker, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Check, CloudOff, Grid3x3, Loader2, Magnet, MoreHorizontal, MousePointerSquareDashed, Redo2, Save, Share2, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Check, CloudOff, Grid3x3, Loader2, Magnet, MoreHorizontal, MousePointerSquareDashed, Redo2, Save, Share2, Trash2, Undo2, UploadCloud } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useEditor } from '@/stores/editor';
 import { useMyAtlas, useMyMutation } from '@/hooks/useAtlas';
@@ -10,7 +10,7 @@ import { EditorCanvas, type CanvasHandle } from '@/components/editor/EditorCanva
 import { Palette } from '@/components/editor/Palette';
 import { Inspector } from '@/components/editor/Inspector';
 import { RepeatDialog } from '@/components/editor/RepeatDialog';
-import { PublishSheet } from '@/components/plan/PublishSheet';
+import { UploadSharedSheet } from '@/components/plan/SharedPlanSheets';
 import { Button, ConfirmDialog, ErrorState, Field, IconButton, Input, LoadingBlock,  Sheet, Textarea } from '@/components/ui';
 import { getModule } from '@/lib/floorplan/modules';
 import { NewFloorSheet, ZoneSelect } from '@/components/plan/PlanSheets';
@@ -97,8 +97,6 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
   const [menuOpen, setMenuOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const myPubs = useQuery({ queryKey: ['myPubs'], queryFn: () => api.myPublications() });
-  const publication = myPubs.data?.find((p) => p.floor_plan_id === plan.id) ?? null;
 
   const backTo = `/my/saunas/${plan.user_place_id}`;
 
@@ -213,6 +211,9 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
         <IconButton label="저장" onClick={() => void saveNow()} className="sm:hidden">
           <Save className="size-5" />
         </IconButton>
+        <IconButton label="공동 도면에 올리기" onClick={() => setPublishOpen(true)} disabled={objectCount === 0} data-testid="editor-upload">
+          <UploadCloud className="size-5" />
+        </IconButton>
         <IconButton label="더보기" onClick={() => setMenuOpen(true)}>
           <MoreHorizontal className="size-5" />
         </IconButton>
@@ -326,58 +327,32 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
         <div className="-mx-2 flex flex-col">
           <MenuItem
             icon={<Share2 className="size-4" />}
-            label={publication?.status === 'published' ? '공개본 업데이트 · 공개 설정' : '공개하기'}
+            label="공동 도면에 올리기"
             onClick={() => {
               setMenuOpen(false);
               setPublishOpen(true);
             }}
           />
-          {publication?.status === 'published' && (
-            <MenuItem
-              icon={<Share2 className="size-4" />}
-              label="공개 취소"
-              onClick={async () => {
-                setMenuOpen(false);
-                try {
-                  await api.unpublish(publication.id);
-                  await myPubs.refetch();
-                  toast.show('공개를 취소했습니다.');
-                } catch (e) {
-                  toast.error(e);
-                }
-              }}
-            />
-          )}
           <MenuItem icon={<Grid3x3 className="size-4" />} label="정보 편집 (제목·층·공간)" onClick={() => (setMenuOpen(false), setMetaOpen(true))} />
           <MenuItem icon={<Trash2 className="size-4 text-danger" />} label="이 평면도 삭제" onClick={() => (setMenuOpen(false), setDeleteOpen(true))} danger />
         </div>
-        {publication && (
-          <p className="mt-3 text-[12px] text-mute">
-            {publication.status === 'published' ? `공개 중 · 버전 ${publication.version}` : publication.status === 'hidden' ? '관리자가 비공개 처리함' : '공개 취소됨'}
-            {publication.status === 'published' && (
-              <>
-                {' · '}
-                <Link className="underline" to={`/explore/plans/${publication.id}`}>
-                  공개본 보기
-                </Link>
-              </>
-            )}
-          </p>
-        )}
+        <p className="mt-3 text-[12px] text-mute" data-testid="editor-shared-status">
+          {plan.shared_plan_id ? `${plan.floor} 공동 도면 ${plan.shared_base_version ?? '?'}판을 바탕으로 고치는 중입니다. 편집 내용은 내 작업본에 자동 저장되고, 올려야 공동 도면에 반영됩니다.` : '아직 공동 도면에 올리지 않은 작업본입니다. 올리면 이 장소의 같은 층 공동 도면으로 바로 반영됩니다.'}
+        </p>
       </Sheet>
-      <PublishSheet
+      <UploadSharedSheet
         open={publishOpen}
         onClose={() => setPublishOpen(false)}
         plan={{ ...plan, canvas_data: useEditor.getState().doc, title: meta.title, floor: meta.floor, zone: meta.zone, description: meta.description }}
         place={place}
-        publication={publication}
-        beforePublish={saveNow}
+        beforeUpload={saveNow}
+        onRefreshed={() => window.location.reload()}
       />
       <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         title="평면도를 삭제할까요?"
-        body={publication?.status === 'published' ? '개인 원본이 삭제됩니다. 이미 공개된 스냅샷은 남아 있으며, 나의 평면도 화면에서 공개 취소할 수 있습니다.' : '삭제한 평면도는 되돌릴 수 없습니다.'}
+        body={plan.shared_plan_id ? '내 작업본만 삭제됩니다. 이미 올린 공동 도면은 그대로 남습니다.' : '삭제한 평면도는 되돌릴 수 없습니다.'}
         confirmLabel="삭제"
         danger
         loading={deletePlan.isPending}

@@ -444,7 +444,7 @@ await scenario('여러 층 평면도와 컬렉션 썸네일', async () => {
 });
 
 // ── 4. 위치 확인 → 공개 → 탐색 → 복제 ────────────────────────────────────────
-await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 복제', async () => {
+await scenario('위치 확인 후 공동 도면 올리기·바로 반영·충돌 확인·변경 기록·되돌리기', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   let d = await db();
   const place = d.places.find((p) => p.custom_name === '스파레이');
@@ -505,17 +505,23 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   await page.unroute('**/api/address/**');
 
   await page.getByRole('tab', {name:'탕 도면', exact:true}).click();
-  await page.getByRole('button', { name: '공개 설정', exact:true }).first().click();
-  await page.fill('#pub-title', '스파레이 1층');
-  await page.click('[data-testid="confirm-publish"]');
-  await page.waitForTimeout(400);
+  await page.waitForSelector('[data-testid="my-working-plan"]');
+  check('올리기 전 공동 도면 없음', await page.getByTestId('shared-plan').count(), 0);
+  const firstWorking = page.getByTestId('my-working-plan').filter({ hasText: '1F' });
+  await firstWorking.getByTestId('shared-upload-open').click();
+  await page.click('[data-testid="confirm-shared-upload"]');
+  await page.waitForSelector('[data-testid="shared-plan"]');
   d = await db();
-  check('공개본 1개', d.publications.length, 1);
-  const pub = d.publications[0];
-  checkTrue('공개본에 개인 평가·메모 없음', !JSON.stringify(pub.public_canvas_data).includes('personal'), null);
-  check('공개본은 원본과 같은 객체 수', pub.public_canvas_data.objects.length, d.plans.find((p) => p.id === planId).canvas_data.objects.length);
+  check('공동 도면 1개(1F)', d.sharedPlans.map((x) => x.floor), ['1F']);
+  const sp = d.sharedPlans[0];
+  check('처음 올린 판은 1판', sp.version, 1);
+  const origin = d.plans.find((p) => p.id === planId);
+  check('공동 도면 객체 수 = 내 작업본', sp.canvas_data.objects.length, origin.canvas_data.objects.length);
+  checkTrue('공동 도면에 개인 평가·메모 없음', !JSON.stringify(sp.canvas_data).includes('personal'), null);
+  check('작업본이 공동 도면 1판에 연결', [origin.shared_plan_id, origin.shared_base_version], [sp.id, 1]);
+  await shot('shared-plans-390');
 
-  // editing the original must not change the published snapshot
+  // 작업본을 고쳐도 올리기 전에는 공동 도면이 바뀌지 않음 → 편집기에서 올리면 바로 2판
   await go(`/editor/${planId}`);
   await page.waitForSelector('[data-testid="editor-canvas"]');
   const box = await page.locator('[data-testid="editor-canvas"]').boundingBox();
@@ -524,7 +530,31 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * 0.55);
   await waitSaved();
   d = await db();
-  check('원본 수정이 공개본에 자동 반영되지 않음', d.publications[0].public_canvas_data.objects.length, pub.public_canvas_data.objects.length);
+  check('작업본 자동 저장은 공동 도면에 반영되지 않음', d.sharedPlans[0].canvas_data.objects.length, sp.canvas_data.objects.length);
+  await page.click('[data-testid="editor-upload"]');
+  await page.click('[data-testid="confirm-shared-upload"]');
+  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).sharedPlans[0].version === 2, DB_KEY);
+  d = await db();
+  check('올리면 바로 반영(2판, 시설 +1)', [d.sharedPlans[0].version, d.sharedPlans[0].canvas_data.objects.length], [2, sp.canvas_data.objects.length + 1]);
+
+  // 다른 사람이 먼저 3판을 올린 상황을 만든 뒤 올리면 확인을 받음
+  await page.evaluate((k) => {
+    const x = JSON.parse(localStorage.getItem(k));
+    x.sharedPlans[0].version = 3;
+    x.sharedPlans[0].canvas_data.objects = x.sharedPlans[0].canvas_data.objects.slice(0, 1);
+    localStorage.setItem(k, JSON.stringify(x));
+  }, DB_KEY);
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.35);
+  await waitSaved();
+  await page.click('[data-testid="editor-upload"]');
+  await page.click('[data-testid="confirm-shared-upload"]');
+  await page.waitForSelector('[data-testid="shared-force-upload"]');
+  checkTrue('충돌 안내에 현재 판 표시', (await page.locator('[role="dialog"]').last().innerText()).includes('3판'), null);
+  await page.click('[data-testid="shared-force-upload"]');
+  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).sharedPlans[0].version === 4, DB_KEY);
+  d = await db();
+  const v4Objects = d.sharedPlans[0].canvas_data.objects.length;
+  check('덮어쓰기 후 4판 = 내 작업본', v4Objects, d.plans.find((p) => p.id === planId).canvas_data.objects.length);
 
   await go('/explore');
   check('/explore는 홈으로 이동', new URL(page.url()).pathname, '/');
@@ -532,32 +562,36 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   const exploreText = await page.locator('[data-testid="sauna-list"]').innerText();
   checkTrue('홈 목록에 공용 사우나 노출', exploreText.includes('스파레이'), exploreText.slice(0, 200));
   checkTrue('홈 목록의 방문 배지는 로그인한 본인 기록', exploreText.includes('10회 한탕'), exploreText.slice(0, 200));
-  await go(`/explore/saunas/${pub.sauna_id}`);
+  await go(`/explore/saunas/${sp.sauna_id}`);
   const saunaText = await page.locator('main').innerText();
   check('공개 상세 기본 탭은 정보', await page.locator('#place-tab-info').getAttribute('aria-selected'), 'true');
   check('상세 탭 5개(정보·먹거리·한줄평·탕 도면·나의 한탕)', await page.locator('.place-tabs [role=tab]').allInnerTexts(), ['정보', '먹거리', '한줄평', '탕 도면', '나의 한탕']);
   checkTrue('공개 상세에 입력하지 않은 정보(연락처)를 만들어 표시하지 않음', !saunaText.includes('연락처'), null);
   checkTrue('공개 상세에 개인 메모·방문 기록 비노출', !saunaText.includes('번째 방문') && !saunaText.includes('번째 한탕'), null);
-  // 본인 도면은 '나의 탕 도면'에 묶여 보이므로 공개 도면 상세는 주소로 직접 엽니다.
-  await go(`/explore/plans/${pub.id}`);
-  await page.waitForSelector('[data-testid="like-button"]');
-  await shot('publication-390');
-  await page.click('[data-testid="like-button"]');
-  await page.waitForTimeout(200);
-  await page.click('[data-testid="like-button"]').catch(() => {});
-  await page.waitForTimeout(200);
-  d = await db();
-  checkTrue('좋아요는 사용자당 최대 1회', d.likes.length <= 1, d.likes.length);
-  const plansBefore = d.plans.length;
-  await page.click('[data-testid="like-button"]').catch(() => {});
-  await page.click('[data-testid="clone-button"]');
+
+  // 공동 도면 '수정하기'는 연결된 내 작업본을 엽니다(새로 복제하지 않음)
+  await go(`/explore/saunas/${sp.sauna_id}?tab=plans`);
+  await page.waitForSelector('[data-testid="shared-plan"]');
+  checkTrue('공동 도면 카드에 판 번호', (await page.getByTestId('shared-plan').first().innerText()).includes('4판'), null);
+  const plansBefore = (await db()).plans.length;
+  await page.getByTestId('shared-plan').first().getByTestId('shared-edit').click();
   await page.waitForURL(/\/editor\//, { waitUntil: 'commit' });
-  await page.waitForSelector('[data-testid="editor-canvas"]');
+  check('수정하기 → 연결된 작업본 편집', new URL(page.url()).pathname, `/editor/${planId}`);
+  check('작업본을 새로 만들지 않음', (await db()).plans.length, plansBefore);
+
+  // 관리자: 변경 기록과 되돌리기
+  await go(`/explore/saunas/${sp.sauna_id}?tab=plans`);
+  await page.getByTestId('shared-history-open').first().click();
+  await page.waitForSelector('[data-testid="shared-history-item"]');
+  check('변경 기록(최신순): 수정·수정·처음 올림', await page.locator('[data-testid="shared-history-item"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-kind'))), ['edit', 'edit', 'create']);
+  await shot('shared-history-390');
+  await page.getByTestId('shared-history-item').first().getByTestId('shared-history-revert').click();
+  await page.getByRole('button', { name: '되돌리기', exact: true }).click();
+  await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).sharedPlans[0].version === 5, DB_KEY);
   d = await db();
-  check('복제로 내 평면도 1개 추가', d.plans.length, plansBefore + 1);
-  const copy = d.plans.find((p) => p.source_publication_id === pub.id);
-  checkTrue('복제본에 출처 보존', Boolean(copy), copy?.source_publication_id ?? null);
-  check('복제본 객체 수 = 공개본', copy.canvas_data.objects.length, pub.public_canvas_data.objects.length);
+  check('되돌리면 덮어쓰기 직전(다른 사람의 3판) 상태로 복원', d.sharedPlans[0].canvas_data.objects.length, 1);
+  check('되돌리기도 기록', d.sharedRevisions.filter((r) => r.kind === 'revert').length, 1);
+  check('공개 스냅숏은 새로 만들지 않음', d.publications.length, 0);
 });
 
 // ── 5. 화면 크기별 스크린샷 ────────────────────────────────────────────────
