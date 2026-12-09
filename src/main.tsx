@@ -13,6 +13,7 @@ import { Toaster } from '@/components/layout/Toaster';
 import { LoadingBlock } from '@/components/ui';
 import { LoginPage, SignupPage } from '@/pages/AuthPages';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { DiscoveryPage } from '@/pages/DiscoveryPage';
 import { MyReviewsPage, PrivacyPage, ProfileEditPage } from '@/pages/ProfileSettingsPages';
 import { PublicSaunaPage } from '@/pages/PublicSaunaPage';
 import { ComparePage, PublicationPage } from '@/pages/PublicationPage';
@@ -98,6 +99,7 @@ const router = createBrowserRouter([
         children: [
           { path: '/', element: <HomePage /> },
           { path: '/explore', element: <ExploreRedirect /> },
+          { path: '/discover', element: <DiscoveryPage /> },
           { path: '/users/:username', element: <ProfilePage /> },
           { path: '/explore/saunas/:saunaId', element: <PublicSaunaPage /> },
           { path: '/explore/saunas/:saunaId/compare', element: <ComparePage /> },

@@ -27,6 +27,7 @@ export function invalidateReviewQueries(qc: ReturnType<typeof useQueryClient>, s
     qc.invalidateQueries({ queryKey: ['saunas'] }),
     qc.invalidateQueries({ queryKey: MY_KEY }),
     qc.invalidateQueries({ queryKey: ['public-profile'] }),
+    qc.invalidateQueries({ queryKey: ['discover'] }),
   ]);
 }
 

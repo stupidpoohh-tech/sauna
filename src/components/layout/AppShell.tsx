@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router';
-import { House, LayoutGrid, Plus, Shield, User } from 'lucide-react';
+import { Compass, House, LayoutGrid, Plus, Shield, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
@@ -15,24 +15,26 @@ export function Logo({ className }: { className?: string }) {
 }
 
 /**
- * 글로벌 내비게이션(Phase 1): 홈(발견) · 한탕 완료(기록 추가 행동) · 한탕 도감(수집) · MY(개인 아카이브).
- * 전국한탕은 홈에 통합되었고, 회원증·탕 설계소·한탕 광장 탭은 두지 않습니다.
- * MY 하위 기능(일지·계획·도면·결산·설정)은 MY 화면에서만 진입합니다.
+ * 글로벌 내비게이션: 홈(찾기) · 탕방(발견) · +(기록 추가 행동) · 한탕 도감(수집) · MY(관리).
+ * 모바일 5칸 균등 배치로 + 버튼이 정확히 가로 중앙에 옵니다. + 는 행동 버튼이라 활성 표시를 하지 않습니다.
+ * 전국한탕·회원증·탕 설계소·한탕 광장·한탕주의자 탭은 두지 않습니다.
  */
 export const MAIN_NAV = [
   { to: '/', label: '홈', icon: House, end: true },
+  { to: '/discover', label: '탕방', icon: Compass },
   { to: '/visits/new', label: '한탕 완료', icon: Plus, primary: true },
   { to: '/my/collection', label: '한탕 도감', icon: LayoutGrid },
   { to: '/my', label: 'MY', icon: User },
 ];
 
-/** PC 순서: 홈 · 한탕 도감 · 한탕 완료 · MY */
-const PC_NAV = [MAIN_NAV[0], MAIN_NAV[2], MAIN_NAV[1], MAIN_NAV[3]];
+/** PC 순서: 홈 · 탕방 · 한탕 도감 · 한탕 완료(기록 버튼) · MY */
+const PC_NAV = [MAIN_NAV[0], MAIN_NAV[1], MAIN_NAV[3], MAIN_NAV[2], MAIN_NAV[4]];
 
 /** 도감 영역(도감·개인 지도)은 도감 탭, 나머지 /my 하위와 공개 프로필 편집은 MY 탭 */
 function activeTab(pathname: string): string {
   if (pathname === '/' || pathname.startsWith('/explore')) return '/';
-  if (pathname.startsWith('/visits/')) return '/visits/new';
+  if (pathname.startsWith('/discover')) return '/discover';
+  if (pathname.startsWith('/visits/')) return '';
   if (pathname.startsWith('/my/collection') || pathname.startsWith('/my/map')) return '/my/collection';
   if (pathname.startsWith('/my') || pathname.startsWith('/editor') || pathname.startsWith('/admin')) return '/my';
   return '';
@@ -112,7 +114,7 @@ export function AppShell() {
 
       {/* mobile bottom nav */}
       <nav className="safe-bottom relative z-40 shrink-0 border-t border-line bg-surface/97 backdrop-blur lg:hidden" aria-label="주 메뉴">
-        <ul className="mx-auto grid h-[60px] max-w-lg grid-cols-4">
+        <ul className="mx-auto grid h-[60px] max-w-lg grid-cols-5">
           {MAIN_NAV.map((n) => (
             <li key={n.to} className="flex">
               <NavLink
@@ -120,7 +122,7 @@ export function AppShell() {
                 end={n.end}
                 aria-label={n.label}
                 aria-current={!n.primary && current === n.to ? 'page' : undefined}
-                className={() => cn('flex min-h-11 flex-1 flex-col items-center justify-center gap-1 text-[11px]', n.primary ? 'text-ink' : current === n.to ? 'font-medium text-pine-deep' : 'text-mute')}
+                className={() => cn('flex min-h-11 flex-1 flex-col items-center justify-center gap-1 text-[11px]', n.primary ? 'text-ink' : current === n.to ? 'font-semibold text-[#103b73]' : 'text-mute')}
               >
                 {n.primary ? (
                   <span className="grid size-11 place-items-center rounded-full bg-[#EC2735] text-white">

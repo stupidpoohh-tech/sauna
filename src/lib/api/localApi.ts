@@ -6,7 +6,7 @@
  * idempotent import, wishlist completion, duplicate checks) but data lives only in this
  * browser's localStorage and is never shared with other users. The UI labels this mode clearly.
  */
-import { insideKorea, normalizeAddress, normalizeName, regionFromAddress } from '../domain/normalize';
+import { insideKorea, normalizeAddress, normalizeName, provinceOf, regionFromAddress } from '../domain/normalize';
 import { todayLocal } from '../domain/dates';
 import { normalizePlan, sanitizeForPublic } from '../floorplan/migrate';
 import { emptyPlan } from '../floorplan/types';
@@ -23,7 +23,7 @@ import type {
   Visit,
   Wishlist,
 } from '../types';
-import { DEFAULT_PRIVACY, REVIEW_MAX, type AvatarKey, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type PublicProfile, type ReviewInput, type ReviewSort, USERNAME_RE } from '../social';
+import { DEFAULT_PRIVACY, DISCOVERY_MIN, REVIEW_MAX, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type PublicReview, type AvatarKey, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type PublicProfile, type ReviewInput, type ReviewSort, USERNAME_RE } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 const KEY = 'sauna-atlas:local:v1';
@@ -58,6 +58,8 @@ interface LocalReview {
 interface Db {
   profile: { id: string; display_name: string; username?: string | null; avatar_key?: AvatarKey; bio?: string | null; moderation_status?: 'active' | 'hidden' };
   privacy: PrivacySettings;
+  /** 방문 통계 집계 동의 시각(서버의 visit_stats_since와 같은 규칙) */
+  statsSince?: string | null;
   saunas: Sauna[];
   places: Omit<UserPlace, 'sauna'>[];
   visits: Visit[];
@@ -192,7 +194,15 @@ export class LocalApi implements AtlasApi {
   }
   async updatePrivacy(patch: Partial<PrivacySettings>) {
     await this.write((db) => {
-      db.privacy = { ...DEFAULT_PRIVACY, ...db.privacy, ...patch };
+      const prev = { ...DEFAULT_PRIVACY, ...db.privacy };
+      const next = { ...prev, ...patch };
+      // 서버 트리거와 같은 규칙: 동의 시각은 저장소가 기록, 철회하면 시각과 '이전 기록 포함'을 지움
+      if (next.share_visit_stats && !prev.share_visit_stats) db.statsSince = now();
+      if (!next.share_visit_stats) {
+        db.statsSince = null;
+        next.visit_stats_include_past = false;
+      }
+      db.privacy = next;
     });
   }
   async deleteAccount() {
@@ -446,33 +456,108 @@ export class LocalApi implements AtlasApi {
     return db.places.some((p) => p.sauna_id === saunaId && p.hidden_from_profile);
   }
 
+  /** 공개 평가 목록(전체·목욕탕별 공용). 서버 public_reviews와 같은 규칙. */
+  private publicReviewRows(db: Db, q: { saunaId?: string | null; region?: string | null; category?: string | null; sort: ReviewSort; textOnly: boolean }): DiscoverReview[] {
+    this.normalizeReviews(db);
+    const me = this.me(db);
+    const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+    const linkable = pv.is_public && me.moderation_status === 'active';
+    return db.reviews
+      .filter((r) => (!q.saunaId || r.sauna_id === q.saunaId) && this.publicReviewOf(db, r))
+      .map((r) => ({ r, s: db.saunas.find((x) => x.id === r.sauna_id && x.visibility === 'public') }))
+      .filter(({ s }) => s && (!q.category || s.category === q.category) && (!q.region || provinceOf(s.region ?? regionFromAddress(s.address)) === q.region))
+      .map(({ r, s }) => ({
+        id: r.id, rating: r.is_rating_public ? this.placeRating(db, r.sauna_id) : null, content: r.is_review_public ? r.content : null,
+        created_at: r.created_at, updated_at: r.updated_at,
+        author_name: me.display_name, author_avatar: me.avatar_key, author_username: linkable ? me.username : null,
+        author_collected: linkable && pv.show_visited_places ? this.collectedCount(db) : null, is_mine: true,
+        sauna_id: s!.id, sauna_name: s!.name, sauna_category: s!.category, sauna_region: s!.region, sauna_address: s!.address,
+      }))
+      .filter((r) => (q.textOnly ? r.content != null : r.rating != null || r.content != null))
+      .sort((a, b) =>
+        q.sort === 'rating_high'
+          ? (b.rating ?? -1) - (a.rating ?? -1) || b.updated_at.localeCompare(a.updated_at)
+          : q.sort === 'rating_low'
+            ? (a.rating ?? 99) - (b.rating ?? 99) || b.updated_at.localeCompare(a.updated_at)
+            : b.updated_at.localeCompare(a.updated_at),
+      );
+  }
+
   async listSaunaReviews(saunaId: string, sort: ReviewSort, offset: number, limit = 5) {
     return this.query((db) => {
-      this.normalizeReviews(db);
-      const me = this.me(db);
-      const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
-      const linkable = pv.is_public && me.moderation_status === 'active';
-      const rows = db.reviews
-        .filter((r) => r.sauna_id === saunaId && this.publicReviewOf(db, r))
-        .map((r) => {
-          const rating = r.is_rating_public ? this.placeRating(db, saunaId) : null;
-          return {
-            id: r.id, rating, content: r.is_review_public ? r.content : null, created_at: r.created_at, updated_at: r.updated_at,
-            author_name: me.display_name, author_avatar: me.avatar_key, author_username: linkable ? me.username : null,
-            author_collected: linkable && pv.show_visited_places ? this.collectedCount(db) : null, is_mine: true,
-          };
-        })
-        .filter((r) => r.rating != null || r.content != null)
-        .sort((a, b) =>
-          sort === 'rating_high'
-            ? (b.rating ?? -1) - (a.rating ?? -1) || b.updated_at.localeCompare(a.updated_at)
-            : sort === 'rating_low'
-              ? (a.rating ?? 99) - (b.rating ?? 99) || b.updated_at.localeCompare(a.updated_at)
-              : b.updated_at.localeCompare(a.updated_at),
-        );
+      const rows: PublicReview[] = this.publicReviewRows(db, { saunaId, sort, textOnly: false });
       return { items: rows.slice(offset, offset + limit), total: rows.length };
     });
   }
+
+  async listPublicReviews(q: PublicReviewQuery) {
+    return this.query((db) => {
+      const rows = this.publicReviewRows(db, { ...q, textOnly: true });
+      const offset = q.offset ?? 0;
+      return { items: rows.slice(offset, offset + Math.min(q.limit ?? 10, 50)), total: rows.length };
+    });
+  }
+
+  /** 집계 가능한 방문(서버 discover_saunas의 ev와 같은 조건). 로컬은 사용자 1명이라 방문 기반 값은 최소 인원을 넘지 못합니다. */
+  private statsVisits(db: Db) {
+    const pv = { ...DEFAULT_PRIVACY, ...db.privacy };
+    if (!pv.share_visit_stats) return [];
+    const today = todayLocal();
+    return db.visits
+      .filter((v) => v.visit_date <= today && (pv.visit_stats_include_past || (db.statsSince != null && v.created_at >= db.statsSince)))
+      .map((v) => ({ v, p: db.places.find((x) => x.id === v.user_place_id) }))
+      .filter(({ p }) => p?.sauna_id && !p.hidden_from_profile)
+      .map(({ v, p }) => ({ user: LOCAL_USER.id, sauna: p!.sauna_id!, date: v.visit_date }));
+  }
+
+  private discoverRows(db: Db, q: DiscoverSaunaQuery): DiscoverSauna[] {
+    const today = todayLocal();
+    const from = q.period === 'all' ? null : shiftDate(today, q.period === '7d' ? -6 : -29);
+    const ev = this.statsVisits(db);
+    return db.saunas
+      .filter((s) => s.visibility === 'public' && s.operating_status !== 'closed' && s.operating_status !== 'relocated')
+      .filter((s) => (!q.category || s.category === q.category) && (!q.region || provinceOf(s.region ?? regionFromAddress(s.address)) === q.region))
+      .map((s) => {
+        const mine = ev.filter((e) => e.sauna === s.id);
+        const users = new Map<string, { n: number; np: number }>();
+        for (const e of mine) {
+          const u = users.get(e.user) ?? { n: 0, np: 0 };
+          u.n++;
+          if (!from || e.date >= from) u.np++;
+          users.set(e.user, u);
+        }
+        const periodUsers = [...users.values()].filter((u) => u.np > 0);
+        const ok = periodUsers.length >= DISCOVERY_MIN.visitors;
+        const d = this.directoryRow(db, s);
+        return {
+          sauna_id: s.id, name: s.name, category: s.category, region: s.region, address: s.address, created_at: s.created_at,
+          recent_visitors: ok ? periodUsers.length : null,
+          visit_count: ok ? periodUsers.reduce((a, u) => a + u.np, 0) : null,
+          revisit_rate: users.size >= DISCOVERY_MIN.visitors ? Math.round((100 * [...users.values()].filter((u) => u.n >= 2).length) / users.size) : null,
+          avg_rating: d.review_count > 0 ? d.avg_rating : null, rating_count: d.review_count, review_count: d.public_review_count ?? 0,
+        };
+      })
+      .map((r) => ({ r, score: discoverScore(r, q.metric) }))
+      .filter((x) => x.score != null)
+      .sort((a, b) => b.score! - a.score! || b.r.rating_count - a.r.rating_count || a.r.sauna_id.localeCompare(b.r.sauna_id))
+      .map((x) => x.r);
+  }
+
+  async discoverSaunas(q: DiscoverSaunaQuery) {
+    return this.query((db) => {
+      const rows = this.discoverRows(db, q);
+      const offset = q.offset ?? 0;
+      return { items: rows.slice(offset, offset + Math.min(q.limit ?? 20, 50)), total: rows.length };
+    });
+  }
+
+  async discoverMetrics() {
+    return this.query((db) => {
+      const ms: DiscoverMetric[] = ['visitors', 'visits', 'revisit', 'rating', 'ratings', 'reviews'];
+      return Object.fromEntries(ms.map((m) => [m, this.discoverRows(db, { metric: m, period: m === 'visitors' || m === 'visits' ? '30d' : 'all' }).length > 0])) as Record<DiscoverMetric, boolean>;
+    });
+  }
+
 
   async getMyReview(saunaId: string) {
     return this.query((db) => {
@@ -1105,5 +1190,21 @@ export class LocalApi implements AtlasApi {
       }
       s.status = accept ? 'accepted' : 'rejected';
     });
+  }
+}
+
+function shiftDate(iso: string, days: number) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+function discoverScore(r: DiscoverSauna, m: DiscoverMetric): number | null {
+  switch (m) {
+    case 'visitors': return r.recent_visitors;
+    case 'visits': return r.visit_count;
+    case 'revisit': return r.revisit_rate;
+    case 'rating': return r.rating_count >= DISCOVERY_MIN.ratings ? r.avg_rating : null;
+    case 'ratings': return r.rating_count || null;
+    default: return r.review_count || null;
   }
 }

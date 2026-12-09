@@ -43,6 +43,7 @@
 | `floor_plan_likes` | “도움이 됐어요”. (공개본, 사용자) 유일, 트리거로 집계 | 본인 것만 조회·추가·삭제 |
 | `reviews` | 사우나별 평가(사용자당 1개). `rating`은 `user_places.rating` 복사본(트리거), `content` 150자, `is_rating_public`/`is_review_public`, `visit_verified`(방문 트리거) | 본인·관리자만 직접 조회. 공개 목록·집계는 `sauna_reviews`·`sauna_review_stats` 함수로만. 본인만 작성·수정(내용·공개 여부 열만)·삭제 |
 | `moderation_actions` | 신고 처리 이력 | 관리자만 |
+| `discovery_settings` | 탕방 최소 집계 인원(방문 5명 이상만 설정 가능, 평가 3명) | 관리자만 |
 | `reports` | 신고 | 본인 신고 작성·조회, 관리자 전체 |
 | `sauna_suggestions` | 정보 수정 제안 | 본인 작성·조회, 관리자 처리 |
 | `import_batches` | 가져오기 배치(원본 해시로 멱등) | 본인 조회 |
@@ -71,7 +72,11 @@
 | `sauna_reviews(sauna, sort, limit, offset)` | 공개 평점·한줄평 목록(방문 검증된 것만) |
 | `get_my_profile()`, `admin_report_target(type, id)` | 본인 프로필 전체 / 관리자용 신고 대상 미리보기 |
 
-소셜 기능의 상세 규칙은 [SOCIAL.md](SOCIAL.md)를 봅니다.
+| `discover_saunas(metric, period, region, category, limit, offset)` | 탕방 장소 단위 공개 집계(집계 동의·최소 인원 적용, 사용자·날짜 미반환) |
+| `discover_metrics()` | 지금 운영 가능한 인기 기준 |
+| `public_reviews(sauna, region, category, sort, text_only, limit, offset)` | 전체 공개 평가 목록(`sauna_reviews`가 감싸 씀) |
+
+소셜 기능의 상세 규칙은 [SOCIAL.md](SOCIAL.md), 탕방은 [DISCOVERY.md](DISCOVERY.md)를 봅니다.
 | `resolve_suggestion(id, accept)` | 관리자: 수정 제안 반영·반려 |
 | `delete_my_account()` | 본인 계정과 모든 개인 기록 삭제(연쇄 삭제) |
 

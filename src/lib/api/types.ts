@@ -20,7 +20,7 @@ import type {
   Category,
 } from '../types';
 import type { PlanData } from '../floorplan/types';
-import type { MyProfile, MyReview, Paged, PrivacySettings, ProfilePatch, ProfilePlace, ProfilePlan, ProfileReview, ProfileSearchRow, PublicProfile, PublicReview, ReviewInput, ReviewSort, SaunaOrder } from '../social';
+import type { DiscoverMetric, DiscoverReview, DiscoverSauna, DiscoverSaunaQuery, PublicReviewQuery, MyProfile, MyReview, Paged, PrivacySettings, ProfilePatch, ProfilePlace, ProfilePlan, ProfileReview, ProfileSearchRow, PublicProfile, PublicReview, ReviewInput, ReviewSort, SaunaOrder } from '../social';
 
 export interface SessionUser {
   id: string;
@@ -97,6 +97,10 @@ export interface AtlasApi {
   // reviews / reports / suggestions
   /** 공개 평가 목록(서버가 공개 설정·완료 방문·운영 상태를 검사). */
   listSaunaReviews(saunaId: string, sort: ReviewSort, offset: number, limit?: number): Promise<Paged<PublicReview>>;
+  // 탕방: 장소 단위 공개 집계(방문 기반 값은 집계 동의자·최소 인원 조건을 서버가 적용)
+  discoverSaunas(q: DiscoverSaunaQuery): Promise<Paged<DiscoverSauna>>;
+  discoverMetrics(): Promise<Record<DiscoverMetric, boolean>>;
+  listPublicReviews(q: PublicReviewQuery): Promise<Paged<DiscoverReview>>;
   getMyReview(saunaId: string): Promise<MyReview | null>;
   listMyReviews(): Promise<MyReview[]>;
   /** 장소별 평가 1건을 만들거나 고칩니다. 평점은 개인 장소 평점(updatePlace rating)을 따릅니다. */

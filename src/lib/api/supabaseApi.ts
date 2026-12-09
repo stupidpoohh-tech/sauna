@@ -2,7 +2,7 @@ import { createClient, type PostgrestError, type SupabaseClient } from '@supabas
 import { config } from '../config';
 import { normalizePlan } from '../floorplan/migrate';
 import type { FloorPlan, Publication, Report, Sauna, SaunaDirectoryRow, Suggestion, UserPlace, Visit, Wishlist } from '../types';
-import { DEFAULT_PRIVACY, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
+import { DEFAULT_PRIVACY, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
@@ -239,6 +239,25 @@ export class SupabaseApi implements AtlasApi {
   // ── reviews / reports ───────────────────────────────────────────────────
   async listSaunaReviews(saunaId: string, sort: ReviewSort, offset: number, limit = 5) {
     const rows = must(await this.sb.rpc('sauna_reviews', { p_sauna: saunaId, p_sort: sort, p_limit: limit, p_offset: offset })) as (PublicReview & { total_count: number })[];
+    return { items: rows, total: Number(rows[0]?.total_count ?? 0) };
+  }
+
+  async discoverSaunas(q: DiscoverSaunaQuery) {
+    const rows = must(
+      await this.sb.rpc('discover_saunas', { p_metric: q.metric, p_period: q.period, p_region: q.region ?? null, p_category: q.category ?? null, p_limit: q.limit ?? 20, p_offset: q.offset ?? 0 }),
+    ) as (DiscoverSauna & { total_count: number })[];
+    return { items: rows, total: Number(rows[0]?.total_count ?? 0) };
+  }
+
+  async discoverMetrics() {
+    const rows = must(await this.sb.rpc('discover_metrics')) as { metric: DiscoverMetric; available: boolean }[];
+    return Object.fromEntries(rows.map((r) => [r.metric, r.available])) as Record<DiscoverMetric, boolean>;
+  }
+
+  async listPublicReviews(q: PublicReviewQuery) {
+    const rows = must(
+      await this.sb.rpc('public_reviews', { p_sauna: q.saunaId ?? null, p_region: q.region ?? null, p_category: q.category ?? null, p_sort: q.sort, p_text_only: true, p_limit: q.limit ?? 10, p_offset: q.offset ?? 0 }),
+    ) as (DiscoverReview & { total_count: number })[];
     return { items: rows, total: Number(rows[0]?.total_count ?? 0) };
   }
 

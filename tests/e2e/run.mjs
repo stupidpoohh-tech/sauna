@@ -693,9 +693,10 @@ await scenario('홈 탐색 — 목록·지도 공유 상태, 전체화면, 정�
   check('전체화면 닫은 뒤 검색어 유지', await page.inputValue('[data-testid="home-search"]'), '스파');
   check('전체화면 닫은 뒤 정렬 유지', new URL(page.url()).searchParams.get('sort'), sortVal);
   const nav = await page.locator('nav.safe-bottom a, nav.safe-bottom button').allInnerTexts().catch(() => []);
-  checkTrue('하단 메뉴 4개(홈·한탕 완료·도감·MY), 광장·회원증·탕 설계소 없음', nav.length === 4 && !nav.some((t) => /광장|회원증|탕 설계소|전국한탕/.test(t)), nav);
+  checkTrue('하단 메뉴 5개(홈·탕방·+·도감·MY), 광장·회원증·탕 설계소·한탕주의자 없음', nav.length === 5 && nav[1].includes('탕방') && !nav.some((t) => /광장|회원증|탕 설계소|전국한탕|한탕주의자/.test(t)), nav);
   const home = await page.locator('main').innerText();
   checkTrue('홈에 개인 위젯(목욕권·최근 한탕) 없음', !home.includes('최근 한탕') && !home.includes('누적 한탕'), null);
+  checkTrue('홈에 탕방 콘텐츠(요즘 뜨는 탕·최근 한줄평) 없음', !home.includes('요즘 뜨는 탕') && !home.includes('최근 한줄평'), null);
   await shot('home-explorer-390');
   await useLocalMapStyle(false);
 });
@@ -857,11 +858,109 @@ await scenario('공개 프로필 — 기본 비공개, 미리보기, 항목별 �
   check('공개 프로필 끄면 검색 노출도 꺼짐', [d.privacy.is_public, d.privacy.is_searchable], [false, false]);
 });
 
+await scenario('탕방 — 5칸 메뉴, 실데이터만, 집계 동의, 한줄평·신규탕·한탕 계획 연결', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go('/discover');
+  await page.waitForSelector('[data-testid="discover"]');
+  // 메뉴: + 버튼이 가로 정중앙, 탕방 활성
+  const plus = await page.locator('nav.safe-bottom a[aria-label="한탕 완료"]').boundingBox();
+  checkTrue('+ 버튼 가로 중앙(±1px)', Math.abs(plus.x + plus.width / 2 - 195) <= 1, plus);
+  check('탕방 메뉴 활성', await page.locator('nav.safe-bottom a[aria-label="탕방"]').getAttribute('aria-current'), 'page');
+  check('+ 버튼은 활성 표시 없음', await page.locator('nav.safe-bottom a[aria-label="한탕 완료"]').getAttribute('aria-current'), null);
+  await page.waitForTimeout(400);
+  const tabs = await page.locator('[role="tablist"][aria-label="탕방 분류"] [role="tab"]').allInnerTexts();
+  checkTrue('탭: 추천·한줄평·신규탕 포함', ['추천', '한줄평', '신규탕'].every((t) => tabs.includes(t)), tabs);
+  const main = await page.locator('main').innerText();
+  check('사용자 1명(최소 5명 미달) → 요즘 뜨는 탕 숨김', await page.locator('[data-testid="discover-trending"]').count(), 0);
+  check('공개 평점 3명 미달 → 추천 섹션 숨김', await page.locator('[data-testid="discover-rated"]').count(), 0);
+  check('재방문 통계 숨김', await page.locator('[data-testid="discover-revisit"]').count(), 0);
+  check('탕방에 지도 없음', await page.locator('[data-testid="explorer-map"], .maplibregl-map').count(), 0);
+  checkTrue('최근 한줄평에 공개 한줄평 표시', (await page.locator('[data-testid="discover-recent-reviews"]').innerText()).includes('냉탕'), null);
+  checkTrue('새롭게 발견된 탕 표시', (await page.locator('[data-testid="discover-new"] [data-testid="discover-card"]').count()) > 0, null);
+  checkTrue('개인 방문 통계·SNS 요소·상세보기 없음', !/\d+회 한탕|좋아요|댓글|구독|팔로우|상세보기|인정탕/.test(main), main.slice(0, 300));
+  const recentIds = await page.$$eval('[data-testid="discover-new"] [data-testid="discover-card"] a', (as) => as.map((a) => a.getAttribute('href')));
+  check('같은 장소를 신규탕 섹션에 중복 노출하지 않음', new Set(recentIds).size, recentIds.length);
+  await shot('discover-recommend-390');
+
+  // 한줄평 카드: 목욕탕 → 한줄평 탭, 작성자 링크는 공개 프로필일 때만
+  check('비공개 프로필 작성자는 링크 없음', await page.locator('[data-testid="discover-author-link"]').count(), 0);
+  checkTrue('한줄평 카드 안에 중첩 링크 없음', (await page.$$eval('[data-testid="discover-review"] a a', (x) => x.length)) === 0, null);
+  await page.locator('[data-testid="discover-review"] .discover-review-head').first().click();
+  await page.waitForURL(/\/explore\/saunas\/.+\?tab=reviews/);
+  checkTrue('목욕탕명 → 상세 한줄평 탭', page.url().includes('tab=reviews'), page.url());
+
+  // 한줄평 탭: 서버 필터·정렬
+  await go('/discover?tab=reviews');
+  await page.waitForSelector('[data-testid="discover-review-list"]');
+  const n0 = await page.locator('[data-testid="discover-review"]').count();
+  checkTrue('한줄평 탭 목록', n0 >= 1, n0);
+  const region = await page.$$eval('[data-testid="discover-region"] option', (os) => os.map((o) => o.value).filter(Boolean));
+  checkTrue('지역 선택지는 실제 데이터에서', region.length >= 1, region);
+  await page.selectOption('[data-testid="discover-category"]', 'hot_spring').catch(() => {});
+  await page.waitForTimeout(300);
+  const hs = await page.locator('[data-testid="discover-review"]').count();
+  checkTrue('유형 필터로 목록이 좁혀짐(온천 한줄평 없음)', hs < n0 || (await page.locator('[data-testid="discover-category"] option[value="hot_spring"]').count()) === 0, { n0, hs });
+  check('탭을 옮겨도 유형 필터 유지', await (async () => { await page.click('[data-testid="discover-tab-new"]'); await page.waitForTimeout(200); return new URL(page.url()).searchParams.get('cat'); })(), (await page.locator('[data-testid="discover-category"]').inputValue()) || null);
+  await go('/discover?tab=reviews');
+  await page.selectOption('[data-testid="discover-review-sort"]', 'rating_high');
+  await page.waitForTimeout(300);
+  check('정렬은 URL에 유지', new URL(page.url()).searchParams.get('sort'), 'rating_high');
+  await shot('discover-reviews-390');
+
+  // 신규탕 탭 + 한탕 계획 저장(기존 wishlists)
+  await go('/discover?tab=new');
+  await page.waitForSelector('[data-testid="discover-new-list"]');
+  let d = await db();
+  const before = d.wishlists.filter((w) => w.status === 'planned').length;
+  const card = page.locator('[data-testid="discover-new-list"] [data-testid="discover-card"]').filter({ has: page.locator('[data-testid="discover-save"][aria-pressed="false"]') }).first();
+  const save = card.locator('[data-testid="discover-save"]');
+  await save.click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="discover-save"][aria-pressed="true"]').length > 0);
+  d = await db();
+  check('한탕 계획 1건 추가', d.wishlists.filter((w) => w.status === 'planned').length, before + 1);
+  check('저장해도 상세로 이동하지 않음', new URL(page.url()).pathname, '/discover');
+  const pressed = page.locator('[data-testid="discover-save"][aria-pressed="true"]').first();
+  await pressed.click();
+  await page.waitForTimeout(400);
+  d = await db();
+  check('다시 누르면 계획에서 빠짐(중복 저장 없음)', d.wishlists.filter((w) => w.status === 'planned').length, before);
+  await shot('discover-new-390');
+
+  // 집계 동의: 기본 미동의, 공개 프로필과 별개, 철회 시 '이전 기록 포함'도 꺼짐
+  await go('/my/privacy');
+  check('방문 통계 집계 기본 미동의', await page.isChecked('[data-testid="pv-share_visit_stats"]'), false);
+  check('동의 전 이전 기록 포함 선택 불가', await page.isDisabled('[data-testid="pv-visit_stats_include_past"]'), true);
+  await page.check('[data-testid="pv-share_visit_stats"]');
+  await page.waitForTimeout(250);
+  await page.check('[data-testid="pv-visit_stats_include_past"]');
+  await page.waitForTimeout(250);
+  d = await db();
+  checkTrue('동의 저장(공개 프로필은 꺼진 채)', d.privacy.share_visit_stats && d.privacy.visit_stats_include_past && !d.privacy.is_public && Boolean(d.statsSince), d.privacy);
+  await go('/discover');
+  await page.waitForTimeout(400);
+  check('동의해도 최소 인원 미달이면 방문 통계 숨김', await page.locator('[data-testid="discover-trending"]').count(), 0);
+  await go('/my/privacy');
+  await page.uncheck('[data-testid="pv-share_visit_stats"]');
+  await page.waitForTimeout(250);
+  d = await db();
+  check('철회 시 이전 기록 포함도 꺼짐', [d.privacy.share_visit_stats, d.privacy.visit_stats_include_past, d.statsSince ?? null], [false, false, null]);
+
+  // PC: 탕방 메뉴
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go('/discover');
+  const side = await page.locator('aside nav[aria-label="주 메뉴"] a').allInnerTexts();
+  check('PC 메뉴 순서', side.map((t) => t.trim()), ['홈', '탕방', '한탕 도감', '한탕 완료', 'MY']);
+  await shot('discover-recommend-1280');
+  await page.setViewportSize({ width: 390, height: 844 });
+});
+
 await scenario('주요 화면 반응형 레이아웃', async () => {
   for (const w of [360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
     for (const [name, path] of [
       ['home', '/'],
+      ['discover', '/discover'],
+      ['discover-reviews', '/discover?tab=reviews'],
       ['my', '/my'],
       ['my-map', '/my/map'],
       ['collection', '/my/collection'],

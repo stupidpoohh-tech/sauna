@@ -140,6 +140,19 @@ const PRIVACY_ITEMS: { key: keyof PrivacySettings; label: string; hint: string; 
   { key: 'share_activity', label: '공개 활동을 한탕 소식에 공유', hint: '한탕 소식은 아직 운영하지 않습니다. 지금은 켜도 아무것도 공유되지 않아 선택할 수 없습니다.', disabled: '준비 중' },
 ];
 
+const STATS_ITEMS: { key: keyof PrivacySettings; label: string; hint: string }[] = [
+  {
+    key: 'share_visit_stats',
+    label: '목욕탕 방문 통계 집계 참여',
+    hint: '나의 방문 장소 목록·날짜·횟수를 직접 공개하지 않고, 여러 한탕주의자의 방문을 합산한 탕방의 인기탕·재방문 통계에만 더해집니다. 방문자가 5명 이상인 목욕탕만 숫자가 공개되며, 공개 프로필과는 따로 정합니다. 언제든 끌 수 있고, 끄면 다음 조회부터 바로 빠집니다.',
+  },
+  {
+    key: 'visit_stats_include_past',
+    label: '동의 이전 기록도 포함',
+    hint: '끄면 동의한 뒤 새로 기록한 방문만 집계됩니다. 켜면 이미 기록해 둔 방문도 함께 집계됩니다.',
+  },
+];
+
 export function PrivacyPage() {
   const qc = useQueryClient();
   const user = useAuth((s) => s.user);
@@ -159,10 +172,11 @@ export function PrivacyPage() {
     setSaving(key);
     const patch: Partial<PrivacySettings> = { [key]: value };
     if (key === 'is_public' && !value) patch.is_searchable = false;
+    if (key === 'share_visit_stats' && !value) patch.visit_stats_include_past = false;
     try {
       qc.setQueryData(['privacy', user?.id], { ...s, ...patch });
       await api.updatePrivacy(patch);
-      await Promise.all([qc.invalidateQueries({ queryKey: ['privacy'] }), qc.invalidateQueries({ queryKey: ['public-profile'] }), qc.invalidateQueries({ queryKey: ['reviews'] }), qc.invalidateQueries({ queryKey: ['profile-search'] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['privacy'] }), qc.invalidateQueries({ queryKey: ['public-profile'] }), qc.invalidateQueries({ queryKey: ['reviews'] }), qc.invalidateQueries({ queryKey: ['profile-search'] }), qc.invalidateQueries({ queryKey: ['discover'] })]);
     } catch (e) {
       toast.error(e);
       await qc.invalidateQueries({ queryKey: ['privacy'] });
@@ -195,7 +209,22 @@ export function PrivacyPage() {
           );
         })}
       </ul>
-      {!s.is_public && <p className="mt-2 text-[12px] text-mute">공개 프로필이 꺼져 있으면 아래 항목을 켜 두어도 다른 사람에게 보이지 않습니다. 미리보기로 구성만 확인할 수 있습니다.</p>}
+      <h2 className="mt-8 text-[15px] font-semibold">탕방 방문 통계</h2>
+      <ul className="mt-1" data-testid="stats-settings">
+        {STATS_ITEMS.map((it) => {
+          const off = it.key === 'visit_stats_include_past' && !s.share_visit_stats;
+          return (
+            <li key={it.key} className={cn('switch-row', off && 'is-disabled')}>
+              <label htmlFor={`pv-${it.key}`} className="min-w-0">
+                <p>{it.label}</p>
+                <small>{it.hint}</small>
+              </label>
+              <input id={`pv-${it.key}`} type="checkbox" role="switch" checked={s[it.key]} disabled={off || saving === it.key} onChange={(e) => void toggle(it.key, e.target.checked)} data-testid={`pv-${it.key}`} />
+            </li>
+          );
+        })}
+      </ul>
+      {!s.is_public && <p className="mt-2 text-[12px] text-mute">공개 프로필이 꺼져 있으면 위의 공개 프로필 항목을 켜 두어도 다른 사람에게 보이지 않습니다. 미리보기로 구성만 확인할 수 있습니다.</p>}
       <div className="mt-4 rounded-md bg-[#f0f7fc] p-3 text-[12px] leading-relaxed text-[#24364a]">
         평점·한줄평·탕 도면은 목욕탕마다 따로 공개 여부를 고릅니다. 공개 프로필을 꺼도 공개로 둔 한줄평과 도면은 목욕탕 상세 화면에 닉네임과 함께 계속 보이며, 그 목욕탕에 다녀왔다는 사실이 드러날 수 있습니다. 내리려면 각 목욕탕의 한줄평 탭이나 도면 공개 화면에서 비공개로 바꾸세요.
       </div>
@@ -206,8 +235,8 @@ export function PrivacyPage() {
       )}
 
       <section className="mt-10">
-        <h2 className="text-[15px] font-semibold">장소별 공개 프로필 표시</h2>
-        <p className="mt-1 text-[12px] text-mute">끈 장소는 공개 프로필의 도감·지도·한줄평·도면 목록과 누적 방문 횟수에서 빠집니다. 상위 설정보다 더 제한적인 쪽이 적용됩니다.</p>
+        <h2 className="text-[15px] font-semibold">장소별 공개 프로필·방문 통계 포함</h2>
+        <p className="mt-1 text-[12px] text-mute">끈 장소는 공개 프로필의 도감·지도·한줄평·도면 목록과 누적 방문 횟수, 탕방 방문 통계에서 빠집니다. 상위 설정보다 더 제한적인 쪽이 적용됩니다.</p>
         {places.length === 0 ? (
           <p className="mt-3 text-[13px] text-mute">위치가 확인된 방문 장소가 없습니다.</p>
         ) : (

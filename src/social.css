@@ -124,3 +124,72 @@
 .switch-row input{width:20px;height:20px;accent-color:#075bb5;flex:none;margin-top:2px}
 .switch-row.is-disabled{opacity:.5}
 .bath-ticket.is-public{min-height:0}
+
+/* ── 탕방 ─────────────────────────────────────────────── */
+.discover-page{max-width:1200px;margin:0 auto;padding:0 20px 40px;color:#24364a}
+@media(max-width:767px){.discover-page{padding:0 16px 32px}}
+.discover-header{padding:20px 0 10px}.discover-header .eyebrow{margin-bottom:2px}
+.discover-header h1{font-size:26px;font-weight:800;line-height:1.2;color:#103b73;letter-spacing:-.01em}
+@media(min-width:1024px){.discover-header{padding-top:32px}.discover-header h1{font-size:28px}}
+.discover-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:1px solid #e1e8ef;margin:0 -2px}
+@media(min-width:768px){.discover-tabs{grid-auto-columns:max-content;gap:28px}}
+.discover-tabs button{min-height:44px;font-size:14px;color:#73859a;border-bottom:2px solid transparent;margin-bottom:-1px;padding:0 4px;white-space:nowrap}
+.discover-tabs button[aria-selected=true]{color:#103b73;font-weight:700;border-bottom-color:#075bb5}
+.discover-body{padding-top:20px}
+.discover-section{margin-bottom:28px;min-width:0}
+.discover-section-head{margin-bottom:12px}
+.discover-section-head h2{font-size:19px;font-weight:800;line-height:1.3;color:#103b73}
+.discover-section-head p{font-size:12px;color:#73859a;margin-top:2px;line-height:1.45}
+.discover-duo{display:grid;gap:0 32px}
+@media(min-width:1024px){.discover-duo.is-split{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.discover-rank-list{border-top:1px solid #e1e8ef}
+.discover-rank-row{display:flex;align-items:center;gap:12px;min-height:80px;padding:10px 2px;border-bottom:1px solid #e1e8ef}
+@media(hover:hover){.discover-rank-row:hover{background:#f8fbfd}}
+.discover-rank{width:30px;flex:none;font-size:22px;font-weight:800;color:#103b73;text-align:center;font-variant-numeric:tabular-nums}
+.discover-rank.is-first{color:#ec2735}
+.discover-place-name{display:block;font-size:15.5px;font-weight:700;line-height:1.35;color:#24364a;overflow-wrap:anywhere}
+.discover-place-meta{display:block;font-size:12px;color:#73859a;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discover-rank-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:3px;font-size:12px;color:#24364a}
+.discover-review-stack{display:grid;gap:10px}
+.discover-review-grid{display:grid;gap:12px}
+@media(min-width:768px){.discover-review-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1280px){.discover-review-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.discover-review{border:1px solid #e1e8ef;border-radius:10px;background:#fff;padding:14px 14px 10px;display:flex;flex-direction:column;min-width:0}
+.discover-review-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.discover-review-body{display:block;margin-top:8px;font-size:14.5px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere;max-width:44em;flex:1}
+.discover-review-foot{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11.5px;color:#73859a;min-height:32px}
+.discover-author{display:inline-flex;align-items:center;gap:6px;min-width:0;color:#73859a}
+.discover-author span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.discover-author:hover span:last-child{color:#24364a;text-decoration:underline}
+.discover-report{margin-left:auto;width:32px;height:32px;display:grid;place-items:center;color:#9aa8b7;border-radius:6px}
+.discover-report:hover{color:#24364a;background:#f0f7fc}
+.discover-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:768px){.discover-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1024px){.discover-card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.discover-card{position:relative;border:1px solid #e1e8ef;border-radius:10px;overflow:hidden;background:#fff;min-width:0}
+.discover-card-link{display:block}
+.discover-card .dex-card-art{background:#f7f9fb}
+.discover-card.is-wide .discover-card-link{display:flex;align-items:center}
+.discover-card.is-wide .dex-card-art{width:120px;flex:none}
+.discover-card.is-wide .dex-card-body{padding:12px 52px 12px 14px;min-width:0}
+@media(min-width:768px){.discover-card.is-wide{max-width:520px}}
+.discover-save{position:absolute;top:4px;right:4px;width:44px;height:44px;display:grid;place-items:center;color:#73859a}
+.discover-save.is-saved{color:#075bb5}
+.discover-save:disabled{opacity:.5}
+.discover-plan{display:block;border:1px solid #e1e8ef;border-radius:10px;overflow:hidden;background:#fff;min-width:0}
+.discover-plan-thumb{display:block;aspect-ratio:4/3;background:#fff9ed;overflow:hidden}
+.discover-plan-thumb>*{width:100%;height:100%}
+.discover-filters,.discover-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.discover-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.discover-chips button{height:34px;padding:0 12px;border-radius:17px;border:1px solid #d5e0ea;font-size:13px;white-space:nowrap;color:#24364a;background:#fff}
+.discover-chips button[aria-checked=true]{background:#103b73;border-color:#103b73;color:#fff}
+.discover-note{font-size:12px;color:#73859a;margin:2px 0 12px;line-height:1.5}
+.discover-empty{font-size:13.5px;color:#73859a;padding:24px 0;line-height:1.6;max-width:36em}
+.discover-more{display:flex;justify-content:center;margin:16px 0}
+.discover-error{margin-bottom:24px}
+.discover-skel-row{height:80px;border-bottom:1px solid #eef2f6;background:linear-gradient(90deg,#f6f8fa,#eef2f6,#f6f8fa)}
+.discover-skel-card{aspect-ratio:4/4.2;border-radius:10px;background:#f3f6f9}
+@media(min-width:768px){.discover-duo:not(.is-split) .discover-review-stack{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1280px){.discover-duo:not(.is-split) .discover-review-stack{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.discover-card .dex-card-body,.discover-plan .dex-card-body{padding:10px 12px 12px}
+.discover-card .dex-card-body h3,.discover-plan .dex-card-body h3{font-size:15px;font-weight:700}

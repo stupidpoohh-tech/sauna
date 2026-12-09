@@ -42,6 +42,10 @@ export interface PrivacySettings {
   show_reviews: boolean;
   show_public_floorplans: boolean;
   share_activity: boolean;
+  /** 목욕탕 방문 통계 집계 참여(공개 프로필과 별개, 기본 미동의) */
+  share_visit_stats: boolean;
+  /** 동의 이전에 기록한 방문도 집계에 포함 */
+  visit_stats_include_past: boolean;
 }
 
 export const DEFAULT_PRIVACY: PrivacySettings = {
@@ -54,6 +58,8 @@ export const DEFAULT_PRIVACY: PrivacySettings = {
   show_reviews: false,
   show_public_floorplans: false,
   share_activity: false,
+  share_visit_stats: false,
+  visit_stats_include_past: false,
 };
 
 /** 내 장소별 평가(소유자만 조회). rating은 개인 장소 평점을 서버가 그대로 복사한 값입니다. */
@@ -167,3 +173,50 @@ export interface ProfileSearchRow {
 }
 
 export type SaunaOrder = 'name' | 'recent' | 'rating' | 'reviews';
+
+// ── 탕방(발견) ────────────────────────────────────────────────────────────
+/** 방문 기반 지표는 집계 동의자 기준·최소 인원 이상일 때만 값이 있습니다. */
+export type DiscoverMetric = 'visitors' | 'visits' | 'revisit' | 'rating' | 'ratings' | 'reviews';
+export type DiscoverPeriod = '7d' | '30d' | 'all';
+export const VISIT_METRICS: DiscoverMetric[] = ['visitors', 'visits', 'revisit'];
+/** 서버 discovery_settings 기본값과 같은 값(로컬 모드에서 사용). 서버 값은 관리자만 더 엄격하게 조정합니다. */
+export const DISCOVERY_MIN = { visitors: 5, ratings: 3 } as const;
+
+export interface DiscoverSauna {
+  sauna_id: string;
+  name: string;
+  category: Category;
+  region: string | null;
+  address: string | null;
+  created_at: string;
+  recent_visitors: number | null;
+  visit_count: number | null;
+  revisit_rate: number | null;
+  avg_rating: number | null;
+  rating_count: number;
+  review_count: number;
+}
+export interface DiscoverSaunaQuery {
+  metric: DiscoverMetric;
+  period: DiscoverPeriod;
+  region?: string | null;
+  category?: Category | null;
+  offset?: number;
+  limit?: number;
+}
+
+export interface DiscoverReview extends PublicReview {
+  sauna_id: string;
+  sauna_name: string;
+  sauna_category: Category;
+  sauna_region: string | null;
+  sauna_address: string | null;
+}
+export interface PublicReviewQuery {
+  saunaId?: string | null;
+  region?: string | null;
+  category?: Category | null;
+  sort: ReviewSort;
+  offset?: number;
+  limit?: number;
+}

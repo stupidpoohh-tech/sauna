@@ -50,7 +50,8 @@ export function useMyMutation<TVars, TResult>(
   return useMutation({
     mutationFn: fn,
     onSuccess: async (r, v) => {
-      await Promise.all([qc.invalidateQueries({ queryKey: MY_KEY }), ...(opts.extraKeys ?? []).map((k) => qc.invalidateQueries({ queryKey: k }))]);
+      // 개인 기록 변경(방문·평점·장소 숨김)은 탕방 공개 집계에도 반영될 수 있어 함께 무효화합니다.
+      await Promise.all([qc.invalidateQueries({ queryKey: MY_KEY }), qc.invalidateQueries({ queryKey: ['discover'] }), ...(opts.extraKeys ?? []).map((k) => qc.invalidateQueries({ queryKey: k }))]);
       const msg = typeof opts.success === 'function' ? opts.success(r) : opts.success;
       if (msg) toast.show(msg);
       opts.onSuccess?.(r, v);
