@@ -5,6 +5,7 @@ import type { FloorPlan, Publication, Report, Sauna, SaunaDirectoryRow, Suggesti
 import { DEFAULT_PRIVACY, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
+import { compareFloors, type RecentSharedPlan, type SharedPlan, type SharedPlanRevision, type UploadSharedResult } from '../sharedPlans';
 import type { HoursRow, MenuRow, PlaceInfoPayload, PlaceRevision, PriceRow, SaveResult } from '../placeInfo';
 
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
@@ -22,7 +23,7 @@ function mapApiError(e: PostgrestError | { message: string; code?: string; statu
   if (/fetch|network|Failed to fetch|NetworkError/i.test(msg)) return new ApiError('네트워크에 연결할 수 없습니다.', 'network');
   if (code === 'PGRST301' || /JWT|jwt expired|not authenticated/i.test(msg)) return new ApiError('로그인이 만료되었습니다. 다시 로그인해 주세요.', 'auth');
   // 장소 정보 RPC·트리거는 한국어 안내문을 그대로 돌려줍니다.
-  if ((code === '42501' || code === '22023' || code === 'P0002' || code === '54000') && /[가-힣]/.test(msg)) return new ApiError(msg, code === '42501' ? 'forbidden' : code === 'P0002' ? 'not_found' : 'validation');
+  if ((code === '42501' || code === '22023' || code === 'P0002' || code === '54000' || code === '40001') && /[가-힣]/.test(msg)) return new ApiError(msg, code === '42501' ? 'forbidden' : code === 'P0002' ? 'not_found' : code === '40001' ? 'conflict' : 'validation');
   if (code === '42501' || /permission denied|row-level security/i.test(msg)) return new ApiError('이 작업을 수행할 권한이 없습니다.', 'forbidden');
   if (/completed visit required/.test(msg)) return new ApiError('방문 완료 기록이 있는 목욕탕만 평가할 수 있습니다. 먼저 한탕 완료를 기록해 주세요.', 'validation');
   if (/profiles_username_key/.test(msg)) return new ApiError('이미 사용 중인 아이디입니다.', 'conflict');
@@ -46,6 +47,12 @@ function must<T>(res: { data: T | null; error: PostgrestError | null }): T {
 }
 
 const PLACE_SELECT = '*, sauna:saunas(*)';
+// 공동 도면: 올린 사람·마지막 수정한 사람의 표시 이름만 함께 읽습니다(profiles 공개 열).
+const SHARED_SELECT = 'id, sauna_id, floor, title, canvas_data, version, created_at, updated_at, creator:profiles!sauna_floor_plans_created_by_fkey(display_name), editor:profiles!sauna_floor_plans_updated_by_fkey(display_name)';
+type SharedRow = Omit<SharedPlan, 'created_by_name' | 'updated_by_name'> & { creator: { display_name: string } | null; editor: { display_name: string } | null };
+function fixShared({ creator, editor, ...r }: SharedRow): SharedPlan {
+  return { ...r, canvas_data: normalizePlan(r.canvas_data), created_by_name: creator?.display_name ?? null, updated_by_name: editor?.display_name ?? null };
+}
 const PUB_SELECT = '*, author:profiles(display_name), sauna:saunas(id, name, address, category)';
 
 function fixPlan(p: FloorPlan): FloorPlan {
@@ -237,6 +244,35 @@ export class SupabaseApi implements AtlasApi {
 
   async revertPlaceRevision(revisionId: string) {
     return must(await this.sb.rpc('revert_place_revision', { p_revision: revisionId })) as { revision_id: string; later_changes_undone: number };
+  }
+
+  // ── 공동 도면 ────────────────────────────────────────────────────────────
+  async listSharedPlans(saunaId: string) {
+    const rows = must(await this.sb.from('sauna_floor_plans').select(SHARED_SELECT).eq('sauna_id', saunaId).limit(50)) as unknown as SharedRow[];
+    return rows.map(fixShared).sort((a, b) => compareFloors(a.floor, b.floor));
+  }
+
+  async listRecentSharedPlans(limit: number) {
+    const rows = must(
+      await this.sb.from('sauna_floor_plans').select(`${SHARED_SELECT}, sauna:saunas(id, name, category)`).order('updated_at', { ascending: false }).limit(limit),
+    ) as unknown as (SharedRow & { sauna: RecentSharedPlan['sauna'] })[];
+    return rows.map((r) => ({ ...fixShared(r), sauna: r.sauna ?? null }));
+  }
+
+  async checkoutSharedPlan(sharedPlanId: string, refresh = false) {
+    return must(await this.sb.rpc('checkout_shared_plan', { p_shared: sharedPlanId, p_refresh: refresh })) as string;
+  }
+
+  async uploadSharedPlan(planId: string, force = false) {
+    return must(await this.sb.rpc('upload_shared_plan', { p_plan: planId, p_force: force })) as UploadSharedResult;
+  }
+
+  async listSharedPlanRevisions(sharedPlanId: string) {
+    return must(await this.sb.rpc('shared_plan_revisions', { p_shared: sharedPlanId })) as SharedPlanRevision[];
+  }
+
+  async revertSharedPlanRevision(revisionId: string) {
+    return must(await this.sb.rpc('revert_shared_plan_revision', { p_revision: revisionId })) as { revision_id: string; version: number; later_changes_undone: number };
   }
 
   // ── publications ────────────────────────────────────────────────────────

@@ -143,6 +143,9 @@ export interface FloorPlan {
   description: string | null;
   source_publication_id: string | null;
   source_author_name: string | null;
+  /** 이 작업본이 바탕으로 삼은 공동 도면과 그 판 번호(공동 도면에서 가져왔거나 올린 적이 있을 때) */
+  shared_plan_id?: string | null;
+  shared_base_version?: number | null;
   created_at: string;
   updated_at: string;
 }

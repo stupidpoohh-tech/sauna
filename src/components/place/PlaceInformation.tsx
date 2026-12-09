@@ -127,9 +127,9 @@ export function PriceTicket({ prices, verifiedAt, saunaId }: { prices: PriceRow[
 }
 
 export function PlaceInformation({ sauna: s, summary }: { sauna: Sauna | null; summary?: PlaceSummary }) {
-  const pubs = useQuery({ queryKey: ['pubs', s?.id, 'latest'], queryFn: () => api.listPublications(s!.id, 'latest'), enabled: !!s });
+  const shared = useQuery({ queryKey: ['sharedPlans', s?.id], queryFn: () => api.listSharedPlans(s!.id), enabled: !!s });
   const info = usePlaceInfo(s?.id);
-  const publicPlan = pubs.data?.[0];
+  const publicPlan = shared.data?.find((p) => p.canvas_data.objects.length > 0);
   if (!s)
     return (
       <div className="place-information">
@@ -288,7 +288,7 @@ export function PlaceInformation({ sauna: s, summary }: { sauna: Sauna | null; s
         )}
         <p className="place-hint">등록된 정보 기준이며 실제 운영·요금과 다를 수 있습니다. 방문 전 확인을 권장합니다.</p>
         {publicPlan ? (
-          <FacilitySummary plan={publicPlan.public_canvas_data} source={`사용자 공개 도면 ‘${publicPlan.title}’ 기준 · 검수된 시설 정보가 아닙니다`} />
+          <FacilitySummary plan={publicPlan.canvas_data} source={`공동 도면 ${publicPlan.floor} ${publicPlan.version}판 기준 · 검수된 시설 정보가 아닙니다`} />
         ) : (
           summary?.plans[0] && <FacilitySummary plan={summary.plans[0].canvas_data} source={`나의 비공개 작업 데이터 ‘${summary.plans[0].title}’ 기준 · 본인에게만 표시`} />
         )}

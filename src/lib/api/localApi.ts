@@ -26,6 +26,8 @@ import type {
 import { DEFAULT_PRIVACY, DISCOVERY_MIN, REVIEW_MAX, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type PublicReview, type AvatarKey, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type PublicProfile, type ReviewInput, type ReviewSort, USERNAME_RE } from '../social';
 import { UNKNOWN_INFO, bathPriceOf, is24h, mergeMenus, mergePrices, openAt, priceBandOf, validatePayload, type PlaceInfo, type PlaceInfoPayload, type PlaceRevision, type PlaceSnapshot, type SaveResult, type StatusKey } from '../placeInfo';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
+import { compareFloors, type SharedPlan, type SharedPlanRevision, type UploadSharedResult } from '../sharedPlans';
+import type { PlanData } from '../floorplan/types';
 
 const KEY = 'sauna-atlas:local:v1';
 const FAIL_KEY = 'sauna-atlas:local:fail-writes'; // test hook: simulate failing writes
@@ -76,6 +78,9 @@ interface Db {
   info?: Record<string, PlaceInfo>;
   /** 장소 정보 변경 기록(서버 place_info_revisions) */
   revisions?: (PlaceRevision & { sauna_id: string })[];
+  /** 공동 도면(서버 sauna_floor_plans)과 그 기록 */
+  sharedPlans?: Omit<SharedPlan, 'created_by_name' | 'updated_by_name'>[];
+  sharedRevisions?: (Omit<SharedPlanRevision, 'editor_name' | 'editor_username'> & { plan_id: string; before_canvas: PlanData | null; after_canvas: PlanData })[];
 }
 
 /** 서버 place_info_snapshot의 columns와 같은 열 */
@@ -131,6 +136,28 @@ export class LocalApi implements AtlasApi {
       const db = { ...emptyDb(), ...(JSON.parse(raw) as Partial<Db>) };
       // 이전 버전에서 저장한 장소는 새 정보 열이 없으므로 미확인으로 채웁니다(서버 마이그레이션 기본값과 같음).
       db.saunas = db.saunas.map((x) => ({ ...UNKNOWN_INFO, ...x }));
+      // 공동 도면 도입 전 데이터: 사우나·층별 최근 공개본을 공동 도면 1판으로(서버 마이그레이션 5절과 같은 규칙)
+      if (!db.sharedPlans) {
+        db.sharedPlans = [];
+        db.sharedRevisions = [];
+        const latest = new Map<string, Db['publications'][number]>();
+        for (const p of db.publications.filter((x) => x.status === 'published' && x.public_canvas_data.objects.length > 0)) {
+          const k = `${p.sauna_id}|${p.floor.trim()}`;
+          if (!latest.has(k) || latest.get(k)!.published_at < p.published_at) latest.set(k, p);
+        }
+        for (const p of latest.values()) {
+          const sp = { id: uuid(), sauna_id: p.sauna_id, floor: p.floor.trim(), title: p.title.slice(0, 80), canvas_data: p.public_canvas_data, version: 1, created_at: p.published_at, updated_at: p.published_at };
+          db.sharedPlans.push(sp);
+          db.sharedRevisions.push({ id: uuid(), plan_id: sp.id, version: 1, kind: 'import', editor_id: p.author_id, editor_is_admin: false, object_count: sp.canvas_data.objects.length, before_title: null, before_canvas: null, after_title: sp.title, after_canvas: sp.canvas_data, reverts_revision_id: null, reverted_at: null, created_at: p.published_at });
+          const own = db.plans.find((x) => x.id === p.floor_plan_id);
+          if (own && !own.shared_plan_id) Object.assign(own, { shared_plan_id: sp.id, shared_base_version: 1 });
+        }
+        try {
+          localStorage.setItem(KEY, JSON.stringify(db));
+        } catch {
+          /* 저장 공간 부족: 다음 쓰기에서 다시 시도 */
+        }
+      }
       return db;
     } catch {
       return emptyDb();
@@ -488,6 +515,125 @@ export class LocalApi implements AtlasApi {
         )
         .map((p) => this.withAuthor(db, p)),
     );
+  }
+
+  // ── 공동 도면 ────────────────────────────────────────────────────────────
+  private sharedOut(db: Db, p: NonNullable<Db['sharedPlans']>[number]): SharedPlan {
+    return { ...clone(p), created_by_name: db.profile.display_name, updated_by_name: db.profile.display_name };
+  }
+
+  async listSharedPlans(saunaId: string) {
+    return this.query((db) => (db.sharedPlans ?? []).filter((p) => p.sauna_id === saunaId).map((p) => this.sharedOut(db, p)).sort((a, b) => compareFloors(a.floor, b.floor)));
+  }
+
+  async listRecentSharedPlans(limit: number) {
+    return this.query((db) =>
+      (db.sharedPlans ?? [])
+        .slice()
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+        .slice(0, limit)
+        .map((p) => {
+          const s = db.saunas.find((x) => x.id === p.sauna_id);
+          return { ...this.sharedOut(db, p), sauna: s ? { id: s.id, name: s.name, category: s.category } : null };
+        }),
+    );
+  }
+
+  async checkoutSharedPlan(sharedPlanId: string, refresh = false) {
+    return this.write((db) => {
+      const sp = (db.sharedPlans ?? []).find((p) => p.id === sharedPlanId);
+      if (!sp) throw new ApiError('도면을 찾을 수 없습니다.', 'not_found');
+      const linked = db.plans.filter((p) => p.shared_plan_id === sp.id).sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+      if (linked) {
+        if (refresh) Object.assign(linked, { title: sp.title, floor: sp.floor, canvas_data: clone(sp.canvas_data), shared_base_version: sp.version, updated_at: now() });
+        return linked.id;
+      }
+      const place = this.ensurePlaceSync(db, sp.sauna_id);
+      const plan: FloorPlan = {
+        id: uuid(),
+        user_id: LOCAL_USER.id,
+        user_place_id: place.id,
+        sauna_id: sp.sauna_id,
+        title: sp.title,
+        floor: sp.floor,
+        zone: '',
+        sort_order: db.plans.filter((p) => p.user_place_id === place.id).length,
+        canvas_data: clone(sp.canvas_data),
+        description: null,
+        source_publication_id: null,
+        source_author_name: null,
+        shared_plan_id: sp.id,
+        shared_base_version: sp.version,
+        created_at: now(),
+        updated_at: now(),
+      };
+      db.plans.push(plan);
+      return plan.id;
+    });
+  }
+
+  async uploadSharedPlan(planId: string, force = false) {
+    return this.write((db): UploadSharedResult => {
+      const plan = db.plans.find((p) => p.id === planId);
+      if (!plan) throw new ApiError('도면을 찾을 수 없습니다.', 'not_found');
+      const place = db.places.find((p) => p.id === plan.user_place_id);
+      if (!place?.sauna_id) throw new ApiError('장소 위치를 먼저 확정해야 공동 도면에 올릴 수 있습니다.', 'validation');
+      const canvas = sanitizeForPublic(normalizePlan(plan.canvas_data));
+      if (!canvas.objects.length) throw new ApiError('시설을 하나 이상 배치한 뒤 올려 주세요.', 'validation');
+      const floor = plan.floor.trim();
+      const title = plan.title.trim().slice(0, 80);
+      db.sharedPlans ??= [];
+      db.sharedRevisions ??= [];
+      const cur = db.sharedPlans.find((p) => p.sauna_id === place.sauna_id && p.floor === floor);
+      const rev = (kind: SharedPlanRevision['kind'], version: number, target: string, before: { title: string; canvas: PlanData } | null) => {
+        const id = uuid();
+        db.sharedRevisions!.push({ id, plan_id: target, version, kind, editor_id: LOCAL_USER.id, editor_is_admin: true, object_count: canvas.objects.length, before_title: before?.title ?? null, before_canvas: before ? clone(before.canvas) : null, after_title: title, after_canvas: clone(canvas), reverts_revision_id: null, reverted_at: null, created_at: now() });
+        return id;
+      };
+      if (!cur) {
+        const sp = { id: uuid(), sauna_id: place.sauna_id, floor, title, canvas_data: canvas, version: 1, created_at: now(), updated_at: now() };
+        db.sharedPlans.push(sp);
+        const revision_id = rev('create', 1, sp.id, null);
+        Object.assign(plan, { shared_plan_id: sp.id, shared_base_version: 1 });
+        return { shared_plan_id: sp.id, version: 1, revision_id, created: true };
+      }
+      if (!force && (plan.shared_plan_id !== cur.id || plan.shared_base_version !== cur.version))
+        throw new ApiError(`그 사이 다른 사람이 이 층 도면을 먼저 수정했습니다(현재 ${cur.version}판).`, 'conflict');
+      if (cur.title === title && JSON.stringify(cur.canvas_data) === JSON.stringify(canvas)) {
+        Object.assign(plan, { shared_plan_id: cur.id, shared_base_version: cur.version });
+        return { shared_plan_id: cur.id, version: cur.version, revision_id: null, created: false };
+      }
+      const version = cur.version + 1;
+      const revision_id = rev('edit', version, cur.id, { title: cur.title, canvas: cur.canvas_data });
+      Object.assign(cur, { title, canvas_data: canvas, version, updated_at: now() });
+      Object.assign(plan, { shared_plan_id: cur.id, shared_base_version: version });
+      return { shared_plan_id: cur.id, version, revision_id, created: false };
+    });
+  }
+
+  async listSharedPlanRevisions(sharedPlanId: string) {
+    return this.query((db) =>
+      (db.sharedRevisions ?? [])
+        .filter((r) => r.plan_id === sharedPlanId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.version - a.version)
+        .map(({ plan_id: _p, before_canvas: _b, after_canvas: _a, ...r }) => ({ ...r, editor_name: db.profile.display_name, editor_username: db.profile.username ?? null })),
+    );
+  }
+
+  async revertSharedPlanRevision(revisionId: string) {
+    return this.write((db) => {
+      const r = (db.sharedRevisions ?? []).find((x) => x.id === revisionId);
+      if (!r) throw new ApiError('기록을 찾을 수 없습니다.', 'not_found');
+      if (!r.before_canvas) throw new ApiError('처음 올린 기록은 되돌릴 이전 상태가 없습니다.', 'validation');
+      const cur = db.sharedPlans!.find((p) => p.id === r.plan_id)!;
+      const later = db.sharedRevisions!.filter((x) => x.plan_id === cur.id && x.version > r.version && x.kind !== 'revert').length;
+      const version = cur.version + 1;
+      const id = uuid();
+      db.sharedRevisions!.push({ id, plan_id: cur.id, version, kind: 'revert', editor_id: LOCAL_USER.id, editor_is_admin: true, object_count: r.before_canvas.objects.length, before_title: cur.title, before_canvas: clone(cur.canvas_data), after_title: r.before_title ?? '', after_canvas: clone(r.before_canvas), reverts_revision_id: r.id, reverted_at: null, created_at: now() });
+      Object.assign(cur, { title: r.before_title ?? '', canvas_data: clone(r.before_canvas), version, updated_at: now() });
+      r.reverted_at = now();
+      return { revision_id: id, version, later_changes_undone: later };
+    });
   }
 
   async listRecentPublications(limit: number) {

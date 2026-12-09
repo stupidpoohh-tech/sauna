@@ -502,7 +502,6 @@ function MarkerSummary({ s, visits, onClose }: { s: SaunaDirectoryRow; visits: n
           <span className="mt-1 flex flex-wrap items-center gap-2 text-[12px]">
             <FeatureTags s={s} />
             <PublicScore avg={s.avg_rating} count={s.review_count} size={13} />
-            {s.public_plan_count > 0 && <span className="text-mute num">공개 도면 {s.public_plan_count}</span>}
             {visits > 0 && <span className="explorer-badge is-visited">{visits}회 한탕</span>}
           </span>
         </span>

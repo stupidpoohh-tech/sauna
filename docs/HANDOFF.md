@@ -101,3 +101,8 @@ npm run test:e2e                                 # E2E (Playwright, 로컬 모�
 - `docs/SETUP.md` 설치·마이그레이션 순서 · `docs/TESTING.md` 테스트
 - `docs/PLACE_INFO.md` 장소 정보·사용자 수정·변경 이력 · `docs/SOCIAL.md` 프로필·공개 설정·평가
 - `docs/DISCOVERY.md` 탕방 · `docs/ARCHITECTURE.md` 구조
+
+## 추가 (2026-12-09 오후)
+- 탕 도면 공동 편집으로 변경: `docs/SHARED_PLANS.md`. 마이그레이션 `20261215000000_shared_floor_plans.sql`은 **운영 미적용**(테스트 DB에서만 확인). 적용 전 백업.
+- 장소 상세 구역별 연필 수정 버튼, 홈 '내 주변' 버튼 제거(지도 현재 위치 버튼이 거리순 정렬을 엶), 구글 서치 콘솔 확인 메타 태그, 홈 화면 아이콘 교체, 한탕 도감 비로그인 예시 화면.
+- 검증: 단위 94/94, DB 64/64, E2E 19/19.

@@ -50,3 +50,9 @@
 .food-board{position:relative}
 .place-edit-cta{display:inline-flex;align-items:center;gap:6px;margin-top:14px;height:40px;padding:0 14px;border:1px solid #2870ff;border-radius:8px;color:#2870ff;font-size:14px;font-weight:600}
 .place-edit-cta svg{width:16px;height:16px}
+/* 공동 도면 */
+.place-plan-links button svg{margin-right:2px}
+.shared-history{display:grid;gap:0}
+.shared-history>li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #e1e8ef;font-size:13px;line-height:1.6}
+.shared-history>li:last-child{border-bottom:0}
+.shared-history>li>button{flex:none;white-space:nowrap}

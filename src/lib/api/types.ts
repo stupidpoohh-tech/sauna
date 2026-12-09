@@ -20,6 +20,7 @@ import type {
   Category,
 } from '../types';
 import type { PlanData } from '../floorplan/types';
+import type { RecentSharedPlan, SharedPlan, SharedPlanRevision, UploadSharedResult } from '../sharedPlans';
 import type { AmenityKey, FeatureKey, PlaceInfo, PlaceInfoPayload, PlaceRevision, PriceBand, SaveResult } from '../placeInfo';
 import type { DiscoverMetric, DiscoverReview, DiscoverSauna, DiscoverSaunaQuery, PublicReviewQuery, MyProfile, MyReview, Paged, PrivacySettings, ProfilePatch, ProfilePlace, ProfilePlan, ProfileReview, ProfileSearchRow, PublicProfile, PublicReview, ReviewInput, ReviewSort, SaunaOrder } from '../social';
 
@@ -108,7 +109,18 @@ export interface AtlasApi {
   /** 관리자: 선택한 변경 직전 상태로 되돌리기(이후 변경도 함께 되돌아감). 되돌리기도 기록됨 */
   revertPlaceRevision(revisionId: string): Promise<{ revision_id: string; later_changes_undone: number }>;
 
-  // public plans
+  // 공동 도면(사우나·층별 1개, 바로 반영 + 기록, 관리자 되돌리기)
+  listSharedPlans(saunaId: string): Promise<SharedPlan[]>;
+  listRecentSharedPlans(limit: number): Promise<RecentSharedPlan[]>;
+  /** 공동 도면을 내 작업본으로 가져와 작업본 id를 돌려줍니다. refresh면 연결된 작업본을 최신본으로 덮어씁니다. */
+  checkoutSharedPlan(sharedPlanId: string, refresh?: boolean): Promise<string>;
+  /** 내 작업본을 그 층의 공동 도면으로 올립니다. 그 사이 다른 사람이 먼저 올렸으면 ApiError('conflict'); force면 덮어씁니다. */
+  uploadSharedPlan(planId: string, force?: boolean): Promise<UploadSharedResult>;
+  /** 관리자 */
+  listSharedPlanRevisions(sharedPlanId: string): Promise<SharedPlanRevision[]>;
+  revertSharedPlanRevision(revisionId: string): Promise<{ revision_id: string; version: number; later_changes_undone: number }>;
+
+  // public plans (이전 공개 스냅숏 · 기존 링크 호환용)
   listPublications(saunaId: string, sort: PublicationSort): Promise<Publication[]>;
   listRecentPublications(limit: number): Promise<Publication[]>;
   getPublication(id: string): Promise<Publication | null>;

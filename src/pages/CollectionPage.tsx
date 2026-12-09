@@ -398,14 +398,13 @@ function PlansTab() {
         <ul className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4" data-testid="plans-grid">
           {plans.map((p) => {
             const s = atlas.byPlaceId.get(p.user_place_id);
-            const pub = myPubs.data?.find((x) => x.floor_plan_id === p.id);
             return (
               <li key={p.id}>
                 <Link to={`/editor/${p.id}`} className="group block">
                   <PlanThumb plan={p.canvas_data} category={s?.category} className="aspect-[5/4] overflow-hidden rounded-md border border-line group-hover:border-line-strong" />
                   <p className="mt-2 truncate text-[14px] font-medium">{s?.name}</p>
                   <p className="truncate text-[12px] text-mute">
-                    {[p.floor, zoneLabel(p.zone)].filter(Boolean).join(' · ')} · {pub?.status === 'published' ? `공개 v${pub.version}` : pub?.status === 'hidden' ? '비공개 처리됨' : '비공개'}
+                    {[p.floor, zoneLabel(p.zone)].filter(Boolean).join(' · ')} · {p.shared_plan_id ? `공동 도면 ${p.shared_base_version ?? '?'}판 바탕` : '올리지 않은 작업본'}
                   </p>
                   <p className="text-[11px] text-mute num">수정 {formatDotDate(p.updated_at)}</p>
                 </Link>
@@ -416,7 +415,7 @@ function PlansTab() {
       )}
       {orphanPubs.length > 0 && (
         <div className="mt-10">
-          <p className="mb-2 text-[14px] font-semibold">원본을 삭제한 공개 탕 도면</p>
+          <p className="mb-2 text-[14px] font-semibold">원본을 삭제한 이전 공개 도면</p>
           <ul className="divide-y divide-line">
             {orphanPubs.map((p) => (
               <li key={p.id} className="flex items-center justify-between py-2.5 text-[14px]">

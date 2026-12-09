@@ -68,6 +68,12 @@ export function PublicationPage() {
           <PlanDisclaimer className="mt-2" />
         </div>
         <div>
+          <p className="mb-3 rounded-md bg-pine-soft/60 p-3 text-[12px] leading-relaxed" data-testid="legacy-publication-note">
+            이전 방식으로 공개된 도면입니다. 지금은 층마다 공동 도면 1개를 함께 고칩니다.{' '}
+            <Link to={`/explore/saunas/${p.sauna_id}?tab=plans`} className="font-medium underline">
+              이 장소의 공동 도면 보기
+            </Link>
+          </p>
           {p.status !== 'published' && <p className="mb-2 text-[12px] text-danger">{p.status === 'hidden' ? '관리자가 비공개 처리한 평면도입니다.' : '공개 취소된 평면도입니다. 작성자에게만 보입니다.'}</p>}
           <Link to={`/explore/saunas/${p.sauna_id}?tab=plans`} className="eyebrow hover:text-ink">
             {p.sauna?.name ?? '사우나'}
