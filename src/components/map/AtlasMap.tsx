@@ -31,13 +31,11 @@ function markerEl(p: MapPoint, variant: 'public' | 'personal', selected: boolean
   const symbol = document.createElement('span');
   symbol.className = 'atlas-bath-symbol';
   symbol.setAttribute('aria-hidden', 'true');
-  symbol.textContent = '♨︎';
   const pin = document.createElement('img');
-  const state = selected ? 'selected' : p.planned ? 'planned' : personal && visits ? 'visited' : 'sauna';
-  pin.src = '/maps/markers/' + state + '-marker.png';
+  pin.src = '/icons/hot-spring.svg';
   pin.alt = '';
   pin.className = 'atlas-pin-art';
-  pin.onerror = () => pin.remove();
+  pin.onerror = () => { pin.remove(); symbol.textContent = '♨'; };
   symbol.appendChild(pin);
   if (personal) symbol.style.setProperty('--marker-size', Math.min(40, markerSize(visits)) + 'px');
   el.appendChild(symbol);

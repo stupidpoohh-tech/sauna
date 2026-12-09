@@ -29,8 +29,8 @@ export function HomePage() {
       <BathhouseExplorer />
       <footer className="creator-footer">
         <a href="https://dada-town.com/" target="_blank" rel="noopener noreferrer">
-          <House size={16} aria-hidden="true" />
-          <span>만든사람</span>
+          <span>만든 사람 DADA</span>
+          <span className="creator-home-icon"><House size={16} aria-hidden="true" /></span>
         </a>
       </footer>
     </div>
