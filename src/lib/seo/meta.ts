@@ -14,8 +14,8 @@ export const SITE_NAME_EN = 'SAUNA ALERT';
 export const HOME_TITLE = '한탕주의보 - 전국 목욕탕·사우나 지도 및 방문 기록 | SAUNA ALERT';
 export const HOME_DESCRIPTION =
   '전국 목욕탕·사우나·찜질방을 지도와 목록에서 찾고, 운영시간·요금·시설 정보와 방문자 한줄평을 확인하세요. 다녀온 곳은 방문 기록과 탕 도면으로 남길 수 있습니다.';
-export const DISCOVER_TITLE = '탕방 - 목욕탕 순위·한줄평·공개 도면 | 한탕주의보';
-export const DISCOVER_DESCRIPTION = '방문 기록과 평점으로 본 목욕탕·사우나 순위, 방문자 한줄평, 이용자가 그린 공개 탕 도면을 둘러보세요.';
+export const DISCOVER_TITLE = '탕방 - 별점 높은 인기탕·최근 한줄평 | 한탕주의보';
+export const DISCOVER_DESCRIPTION = '방문이 확인된 한탕주의자들의 평점이 높은 목욕탕·사우나와 새로 등록된 방문자 한줄평을 둘러보세요.';
 export const NOT_FOUND_TITLE = '페이지를 찾을 수 없습니다 | 한탕주의보';
 
 export const OG_IMAGE = {

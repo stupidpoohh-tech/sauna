@@ -235,7 +235,7 @@ function homeBody(dir: DirectoryPlace[] | null): string {
     : [];
   return fallback(
     `<h1>오늘도 한탕 하시죠!</h1><p>${esc(HOME_DESCRIPTION)}</p>` +
-      `<nav aria-label="둘러보기"><ul><li>${link('/discover', '탕방: 순위·한줄평·공개 도면')}</li>` +
+      `<nav aria-label="둘러보기"><ul><li>${link('/discover', '탕방: 별점 높은 인기탕·최근 한줄평')}</li>` +
       areas.map((a) => `<li>${link(`/explore/area/${a.slug}`, `${a.label} 목욕탕·사우나 ${a.n}곳`)}</li>`).join('') +
       feats.map((a) => `<li>${link(`/explore/feature/${a.slug}`, `${a.label} ${a.n}곳`)}</li>`).join('') +
       `</ul></nav>`,

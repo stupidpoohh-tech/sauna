@@ -942,7 +942,7 @@ await scenario('공개 프로필 — 기본 공개, 모두 끄기, 미리보기,
   check('공개 프로필 끄면 검색 노출도 꺼짐', [d.privacy.is_public, d.privacy.is_searchable], [false, false]);
 });
 
-await scenario('탕방 — 5칸 메뉴, 실데이터만, 집계 동의, 한줄평·신규탕·한탕 계획 연결', async () => {
+await scenario('탕방 — 5칸 메뉴, 추천·한줄평 2탭, 실데이터만, 집계 동의, 한줄평·한탕 계획 연결', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await go('/discover');
   await page.waitForSelector('[data-testid="discover"]');
@@ -953,17 +953,13 @@ await scenario('탕방 — 5칸 메뉴, 실데이터만, 집계 동의, 한줄�
   check('+ 버튼은 활성 표시 없음', await page.locator('nav.safe-bottom a[aria-label="한탕 완료"]').getAttribute('aria-current'), null);
   await page.waitForTimeout(400);
   const tabs = await page.locator('[role="tablist"][aria-label="탕방 분류"] [role="tab"]').allInnerTexts();
-  checkTrue('탭: 추천·한줄평·신규탕 포함', ['추천', '한줄평', '신규탕'].every((t) => tabs.includes(t)), tabs);
+  check('탭: 추천·한줄평만(인기탕·신규탕 없음)', tabs, ['추천', '한줄평']);
   const main = await page.locator('main').innerText();
-  check('사용자 1명(최소 5명 미달) → 요즘 뜨는 탕 숨김', await page.locator('[data-testid="discover-trending"]').count(), 0);
-  check('공개 평점 3명 미달 → 추천 섹션 숨김', await page.locator('[data-testid="discover-rated"]').count(), 0);
-  check('재방문 통계 숨김', await page.locator('[data-testid="discover-revisit"]').count(), 0);
+  check('공개 평점 3명 미달 → 별점 높은 인기탕 숨김', await page.locator('[data-testid="discover-rated"]').count(), 0);
+  check('추천 탭에 최근 한줄평·별점 높은 인기탕 외 섹션 없음', await page.locator('[data-testid="discover-trending"], [data-testid="discover-new"], [data-testid="discover-revisit"], [data-testid="discover-plans"]').count(), 0);
   check('탕방에 지도 없음', await page.locator('[data-testid="explorer-map"], .maplibregl-map').count(), 0);
   checkTrue('최근 한줄평에 공개 한줄평 표시', (await page.locator('[data-testid="discover-recent-reviews"]').innerText()).includes('냉탕'), null);
-  checkTrue('새롭게 발견된 탕 표시', (await page.locator('[data-testid="discover-new"] [data-testid="discover-card"]').count()) > 0, null);
   checkTrue('개인 방문 통계·SNS 요소·상세보기 없음', !/\d+회 한탕|좋아요|댓글|구독|팔로우|상세보기|인정탕/.test(main), main.slice(0, 300));
-  const recentIds = await page.$$eval('[data-testid="discover-new"] [data-testid="discover-card"] a', (as) => as.map((a) => a.getAttribute('href')));
-  check('같은 장소를 신규탕 섹션에 중복 노출하지 않음', new Set(recentIds).size, recentIds.length);
   await shot('discover-recommend-390');
 
   // 한줄평 카드: 목욕탕 → 한줄평 탭, 작성자 링크는 공개 프로필일 때만
@@ -984,31 +980,41 @@ await scenario('탕방 — 5칸 메뉴, 실데이터만, 집계 동의, 한줄�
   await page.waitForTimeout(300);
   const hs = await page.locator('[data-testid="discover-review"]').count();
   checkTrue('유형 필터로 목록이 좁혀짐(온천 한줄평 없음)', hs < n0 || (await page.locator('[data-testid="discover-category"] option[value="hot_spring"]').count()) === 0, { n0, hs });
-  check('탭을 옮겨도 유형 필터 유지', await (async () => { await page.click('[data-testid="discover-tab-new"]'); await page.waitForTimeout(200); return new URL(page.url()).searchParams.get('cat'); })(), (await page.locator('[data-testid="discover-category"]').inputValue()) || null);
+  const catBefore = (await page.locator('[data-testid="discover-category"]').inputValue()) || null;
+  await page.click('[data-testid="discover-tab-recommend"]');
+  await page.waitForTimeout(200);
+  check('탭을 옮겨도 유형 필터 유지', new URL(page.url()).searchParams.get('cat'), catBefore);
   await go('/discover?tab=reviews');
   await page.selectOption('[data-testid="discover-review-sort"]', 'rating_high');
   await page.waitForTimeout(300);
   check('정렬은 URL에 유지', new URL(page.url()).searchParams.get('sort'), 'rating_high');
   await shot('discover-reviews-390');
 
-  // 신규탕 탭 + 한탕 계획 저장(기존 wishlists)
-  await go('/discover?tab=new');
-  await page.waitForSelector('[data-testid="discover-new-list"]');
+  check('예전 인기탕·신규탕 주소는 추천으로 열림', await (async () => { await go('/discover?tab=new'); await page.waitForTimeout(300); return page.locator('[data-testid="discover-tab-recommend"]').getAttribute('aria-selected'); })(), 'true');
+
+  // 장소 카드 한탕 계획 저장(기존 wishlists) — 지역 목록 카드(탕방 카드와 같은 부품)
+  await page.evaluate((k) => {
+    const x = JSON.parse(localStorage.getItem(k));
+    const base = x.saunas.find((s) => s.visibility === 'public');
+    x.saunas.push({ ...base, id: crypto.randomUUID(), name: '계획저장탕', normalized_name: '계획저장탕', region: '강원 춘천시', address: '강원특별자치도 춘천시 테스트로 1', external_place_id: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+    localStorage.setItem(k, JSON.stringify(x));
+  }, DB_KEY);
+  await go('/explore/area/gangwon');
+  await page.waitForSelector('[data-testid="topic-list"] [data-testid="discover-card"]');
   let d = await db();
   const before = d.wishlists.filter((w) => w.status === 'planned').length;
-  const card = page.locator('[data-testid="discover-new-list"] [data-testid="discover-card"]').filter({ has: page.locator('[data-testid="discover-save"][aria-pressed="false"]') }).first();
+  const card = page.locator('[data-testid="topic-list"] [data-testid="discover-card"]').filter({ has: page.locator('[data-testid="discover-save"][aria-pressed="false"]') }).first();
   const save = card.locator('[data-testid="discover-save"]');
   await save.click();
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="discover-save"][aria-pressed="true"]').length > 0);
   d = await db();
   check('한탕 계획 1건 추가', d.wishlists.filter((w) => w.status === 'planned').length, before + 1);
-  check('저장해도 상세로 이동하지 않음', new URL(page.url()).pathname, '/discover');
+  check('저장해도 상세로 이동하지 않음', new URL(page.url()).pathname.startsWith('/explore/area/'), true);
   const pressed = page.locator('[data-testid="discover-save"][aria-pressed="true"]').first();
   await pressed.click();
   await page.waitForTimeout(400);
   d = await db();
   check('다시 누르면 계획에서 빠짐(중복 저장 없음)', d.wishlists.filter((w) => w.status === 'planned').length, before);
-  await shot('discover-new-390');
 
   // 집계 동의: 새 계정 기본 동의, 공개 프로필과 별개, 철회 시 '이전 기록 포함'도 꺼짐
   await go('/my/privacy');
@@ -1022,9 +1028,6 @@ await scenario('탕방 — 5칸 메뉴, 실데이터만, 집계 동의, 한줄�
   await page.waitForTimeout(250);
   d = await db();
   checkTrue('동의 저장(공개 프로필은 꺼진 채)', d.privacy.share_visit_stats && d.privacy.visit_stats_include_past && !d.privacy.is_public && Boolean(d.statsSince), d.privacy);
-  await go('/discover');
-  await page.waitForTimeout(400);
-  check('동의해도 최소 인원 미달이면 방문 통계 숨김', await page.locator('[data-testid="discover-trending"]').count(), 0);
   await go('/my/privacy');
   await page.uncheck('[data-testid="pv-share_visit_stats"]');
   await page.waitForTimeout(250);

@@ -4,64 +4,44 @@
  *  - 모든 수치는 서버의 공개 집계(discover_saunas·public_reviews)와 공개 디렉터리에서 옵니다.
  *    방문 기반 값은 집계에 동의한 사용자, 장소별 최소 인원 이상일 때만 값이 오며, 없으면 섹션을 숨깁니다.
  *  - 지도·전체 장소 검색은 두지 않습니다(홈). 개인 방문 통계는 표시하지 않습니다(MY).
- * 탭과 필터는 URL(?tab=&metric=&period=&region=&cat=&sort=&sauna=)에 둡니다.
+ * 탭은 추천(최근 한줄평·별점 높은 인기탕)과 한줄평 두 개입니다. 탭과 필터는 URL(?tab=&region=&cat=&sort=&sauna=)에 둡니다.
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Bookmark, BookmarkCheck, Flag } from 'lucide-react';
 import { api } from '@/lib/api';
-import { CATEGORIES, CATEGORY_LABEL, type Category, type SaunaDirectoryRow } from '@/lib/types';
-import type { DiscoverMetric, DiscoverPeriod, DiscoverReview, DiscoverSauna, ReviewSort } from '@/lib/social';
+import { CATEGORIES, CATEGORY_LABEL, type Category } from '@/lib/types';
+import type { DiscoverReview, DiscoverSauna, ReviewSort } from '@/lib/social';
 import { provinceOf, regionFromAddress } from '@/lib/domain/normalize';
 import { formatDotDate } from '@/lib/domain/dates';
 import { useAuth } from '@/stores/auth';
 import { PlaceTypeArtwork } from '@/components/PlaceTypeArtwork';
-import { PlanThumb } from '@/components/plan/PlanSvg';
 import { categoryLabel, saunaRegion } from '@/components/SaunaBits';
 import { ReportSheet } from '@/components/SharedSheets';
 import { ProfileAvatar, PublicScore, RatingMarks, usePlanToggle } from '@/components/social/bits';
 import { Button, ErrorState, Select } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
-type Tab = 'recommend' | 'popular' | 'reviews' | 'new';
+// 인기탕·신규탕 탭은 없앴습니다(예전 ?tab=popular·new 주소는 추천으로 열림).
+type Tab = 'recommend' | 'reviews';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'recommend', label: '추천' },
-  { id: 'popular', label: '인기탕' },
   { id: 'reviews', label: '한줄평' },
-  { id: 'new', label: '신규탕' },
 ];
-const METRIC_LABEL: Record<DiscoverMetric, string> = {
-  visitors: '최근 방문자 많은 순',
-  visits: '방문 기록 많은 순',
-  rating: '평균 평점 높은 순',
-  ratings: '공개 평가 많은 순',
-  reviews: '공개 한줄평 많은 순',
-  revisit: '재방문율 높은 순',
-};
-const METRIC_ORDER: DiscoverMetric[] = ['visitors', 'visits', 'rating', 'ratings', 'reviews', 'revisit'];
-const PERIOD_LABEL: Record<DiscoverPeriod, string> = { '7d': '최근 7일', '30d': '최근 30일', all: '전체 기간' };
-const PERIOD_METRICS: DiscoverMetric[] = ['visitors', 'visits'];
 const REVIEW_SORT: Record<ReviewSort, string> = { latest: '최신순', rating_high: '평점 높은 순', rating_low: '평점 낮은 순' };
 
 const placeHref = (id: string, tab?: string) => `/explore/saunas/${id}${tab ? `?tab=${tab}` : ''}`;
 const regionOf = (s: { region: string | null; address: string | null }) => saunaRegion(s);
 /** 시·도 약칭(서버 province_of와 같은 규칙) */
 const provinceOfSauna = (s: { region: string | null; address: string | null }) => provinceOf(s.region ?? regionFromAddress(s.address));
-const isActive = (s: Pick<SaunaDirectoryRow, 'operating_status'>) => s.operating_status !== 'closed' && s.operating_status !== 'relocated';
 
 function useDirectory() {
   return useQuery({ queryKey: ['saunas', 'discover-directory'], queryFn: () => api.listSaunas({ order: 'recent', limit: 500 }), staleTime: 60_000 });
 }
-function useMetrics() {
-  return useQuery({ queryKey: ['discover', 'metrics'], queryFn: () => api.discoverMetrics(), staleTime: 60_000 });
-}
-
 export function DiscoveryPage() {
   const [params, setParams] = useSearchParams();
-  const metrics = useMetrics();
-  const popularOn = metrics.data ? METRIC_ORDER.some((m) => metrics.data![m]) : false;
-  const tabs = TABS.filter((t) => t.id !== 'popular' || popularOn);
+  const tabs = TABS;
   const requested = params.get('tab') as Tab | null;
   const tab: Tab = tabs.some((t) => t.id === requested) ? requested! : 'recommend';
   const setTab = (t: Tab) =>
@@ -91,9 +71,7 @@ export function DiscoveryPage() {
       </div>
       <div className="discover-body">
         {tab === 'recommend' && <RecommendTab />}
-        {tab === 'popular' && <PopularTab available={metrics.data} />}
         {tab === 'reviews' && <ReviewsTab />}
-        {tab === 'new' && <NewTab />}
       </div>
     </div>
   );
@@ -121,18 +99,6 @@ function Skeleton({ rows = 3, kind = 'row' }: { rows?: number; kind?: 'row' | 'c
     <div className={kind === 'card' ? 'discover-card-grid' : ''} aria-hidden>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className={kind === 'card' ? 'discover-skel-card' : 'discover-skel-row'} />
-      ))}
-    </div>
-  );
-}
-
-function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void; label: string }) {
-  return (
-    <div className="discover-chips" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.id} type="button" role="radio" aria-checked={value === o.id} onClick={() => onChange(o.id)}>
-          {o.label}
-        </button>
       ))}
     </div>
   );
@@ -181,48 +147,7 @@ function useFilters() {
   return { region: params.get('region') || null, category: (params.get('cat') || null) as Category | null };
 }
 
-function metricValue(s: DiscoverSauna, m: DiscoverMetric): string | null {
-  switch (m) {
-    case 'visitors':
-      return s.recent_visitors != null ? `기록한 방문자 ${s.recent_visitors.toLocaleString('ko-KR')}명` : null;
-    case 'visits':
-      return s.visit_count != null ? `방문 기록 ${s.visit_count.toLocaleString('ko-KR')}회` : null;
-    case 'revisit':
-      return s.revisit_rate != null ? `재방문 ${s.revisit_rate}%` : null;
-    case 'ratings':
-      return `공개 평가 ${s.rating_count.toLocaleString('ko-KR')}명`;
-    case 'reviews':
-      return `공개 한줄평 ${s.review_count.toLocaleString('ko-KR')}개`;
-    default:
-      return null;
-  }
-}
-
 /** 인기 순위 행(행 전체가 상세로 이동). */
-function RankRow({ rank, s, metric }: { rank: number; s: DiscoverSauna; metric: DiscoverMetric }) {
-  const value = metricValue(s, metric);
-  return (
-    <li>
-      <Link to={placeHref(s.sauna_id)} className="discover-rank-row" data-testid="rank-row">
-        <span className={cn('discover-rank num', rank === 1 && 'is-first')}>{String(rank).padStart(2, '0')}</span>
-        <span className={'explorer-art type-' + s.category}>
-          <PlaceTypeArtwork category={s.category} size={52} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="discover-place-name">{s.name}</span>
-          <span className="discover-place-meta">
-            {regionOf(s)} · {categoryLabel(s.category)}
-          </span>
-          <span className="discover-rank-foot">
-            {value && <span className="num">{value}</span>}
-            <PublicScore avg={s.avg_rating} count={s.rating_count} size={14} />
-          </span>
-        </span>
-      </Link>
-    </li>
-  );
-}
-
 function SaveIcon({ saunaId, name }: { saunaId: string; name: string }) {
   const p = usePlanToggle(saunaId);
   return (
@@ -309,76 +234,47 @@ function ReviewCard({ r, onReport }: { r: DiscoverReview; onReport?: (id: string
 
 // ── 추천 ──────────────────────────────────────────────────────────────────
 function RecommendTab() {
-  const trending = useQuery({ queryKey: ['discover', 'saunas', 'visitors', '30d', 'top'], queryFn: () => api.discoverSaunas({ metric: 'visitors', period: '30d', limit: 5 }) });
-  const reviews = useQuery({ queryKey: ['discover', 'reviews', 'latest', 'top'], queryFn: () => api.listPublicReviews({ sort: 'latest', limit: 3 }) });
+  const reviews = useQuery({ queryKey: ['discover', 'reviews', 'latest', 'top'], queryFn: () => api.listPublicReviews({ sort: 'latest', limit: 5 }) });
   const rated = useQuery({ queryKey: ['discover', 'saunas', 'rating', 'all', 'top'], queryFn: () => api.discoverSaunas({ metric: 'rating', period: 'all', limit: 8 }) });
-  const revisit = useQuery({ queryKey: ['discover', 'saunas', 'revisit', 'all', 'top'], queryFn: () => api.discoverSaunas({ metric: 'revisit', period: 'all', limit: 4 }) });
-  const dir = useDirectory();
-  const plans = useQuery({ queryKey: ['sharedPlans', 'recent', 4], queryFn: () => api.listRecentSharedPlans(4) });
   const [reportId, setReportId] = useState<string | null>(null);
 
-  // 같은 장소를 여러 섹션에 반복해 많아 보이게 하지 않습니다(앞 섹션에 나온 곳은 뒤 섹션에서 뺌).
-  const trendIds = new Set((trending.data?.items ?? []).map((s) => s.sauna_id));
-  const ratedItems = (rated.data?.items ?? []).filter((s) => !trendIds.has(s.sauna_id));
-  const shown = new Set([...trendIds, ...ratedItems.map((s) => s.sauna_id)]);
-  const revisitItems = (revisit.data?.items ?? []).filter((s) => !shown.has(s.sauna_id));
-  revisitItems.forEach((s) => shown.add(s.sauna_id));
-  const fresh = (dir.data ?? []).filter((s) => isActive(s) && !shown.has(s.id)).slice(0, 4);
-
-  const hasTrend = (trending.data?.items.length ?? 0) > 0;
-  const hasReviews = (reviews.data?.items.length ?? 0) > 0;
-  const loading = trending.isLoading || reviews.isLoading || rated.isLoading || dir.isLoading;
-  const nothing = !loading && !hasTrend && !hasReviews && !ratedItems.length && !revisitItems.length && !fresh.length && !(plans.data?.length ?? 0) && !trending.error && !reviews.error && !rated.error && !dir.error;
+  const reviewItems = reviews.data?.items ?? [];
+  const ratedItems = rated.data?.items ?? [];
+  const loading = reviews.isLoading || rated.isLoading;
+  const nothing = !loading && !reviewItems.length && !ratedItems.length && !reviews.error && !rated.error;
 
   if (nothing)
     return (
       <p className="discover-empty" data-testid="discover-empty">
-        아직 공개된 한줄평이나 등록된 목욕탕이 없습니다. 한탕주의자들이 공개한 평가와 새로 등록된 목욕탕이 이곳에 모입니다.
+        아직 공개된 한줄평이나 평점이 없습니다. 한탕주의자들이 공개한 한줄평과 평점 높은 목욕탕이 이곳에 모입니다.
       </p>
     );
 
   return (
     <>
-      {(trending.isLoading || reviews.isLoading || hasTrend || hasReviews || trending.error || reviews.error) && (
-        <div className={cn('discover-duo', hasTrend && hasReviews && 'is-split')}>
-          {trending.error ? (
-            <SectionError error={trending.error} onRetry={() => trending.refetch()} />
-          ) : trending.isLoading ? (
-            <Skeleton />
-          ) : (
-            hasTrend && (
-              <Section title="요즘 뜨는 탕" caption="최근 30일 · 한탕주의보 기록 기준(방문 통계 집계에 동의한 한탕주의자, 실제 혼잡도 아님)" testId="discover-trending">
-                <ol className="discover-rank-list">
-                  {trending.data!.items.map((s, i) => (
-                    <RankRow key={s.sauna_id} rank={i + 1} s={s} metric="visitors" />
-                  ))}
-                </ol>
-              </Section>
-            )
-          )}
-          {reviews.error ? (
-            <SectionError error={reviews.error} onRetry={() => reviews.refetch()} />
-          ) : reviews.isLoading ? (
-            <Skeleton />
-          ) : (
-            hasReviews && (
-              <Section title="최근 한줄평" testId="discover-recent-reviews">
-                <div className="discover-review-stack">
-                  {reviews.data!.items.map((r) => (
-                    <ReviewCard key={r.id} r={r} onReport={setReportId} />
-                  ))}
-                </div>
-              </Section>
-            )
-          )}
-        </div>
+      {reviews.error ? (
+        <SectionError error={reviews.error} onRetry={() => reviews.refetch()} />
+      ) : reviews.isLoading ? (
+        <Skeleton />
+      ) : (
+        reviewItems.length > 0 && (
+          <Section title="최근 한줄평" caption="새로 등록된 공개 한줄평" testId="discover-recent-reviews">
+            <div className="discover-review-stack">
+              {reviewItems.map((r) => (
+                <ReviewCard key={r.id} r={r} onReport={setReportId} />
+              ))}
+            </div>
+          </Section>
+        )
       )}
 
       {rated.error ? (
         <SectionError error={rated.error} onRetry={() => rated.refetch()} />
+      ) : rated.isLoading ? (
+        <Skeleton kind="card" rows={2} />
       ) : (
         ratedItems.length > 0 && (
-          <Section title="한탕주의자들의 추천" caption="평가 3명 이상 · 평균 평점 높은 순" testId="discover-rated">
+          <Section title="별점 높은 인기탕" caption="평가 3명 이상 · 평균 평점 높은 순" testId="discover-rated">
             <div className="discover-card-grid">
               {ratedItems.map((s) => (
                 <PlaceCard key={s.sauna_id} s={toCard(s)} foot={<PublicScore avg={s.avg_rating} count={s.rating_count} size={14} />} />
@@ -387,136 +283,7 @@ function RecommendTab() {
           </Section>
         )
       )}
-
-      {dir.error ? (
-        <SectionError error={dir.error} onRetry={() => dir.refetch()} />
-      ) : dir.isLoading ? (
-        <Skeleton kind="card" rows={2} />
-      ) : (
-        fresh.length > 0 && (
-          <Section title="새롭게 발견된 탕" caption="한탕주의보에 최근 등록된 목욕탕(개업일과 무관)" testId="discover-new">
-            <NewList items={fresh} />
-          </Section>
-        )
-      )}
-
-      {revisitItems.length > 0 && (
-        <Section title="다시 찾는 탕" caption="방문 통계 집계에 동의한 방문자 중 2회 이상 방문한 비율 · 방문자 5명 이상인 곳만" testId="discover-revisit">
-          <div className="discover-card-grid">
-            {revisitItems.map((s) => (
-              <PlaceCard key={s.sauna_id} s={toCard(s)} foot={<span className="num text-mute">재방문 {s.revisit_rate}%</span>} />
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {(plans.data?.length ?? 0) > 0 && (
-        <Section title="최근 고쳐진 탕 도면" caption="한탕주의자들이 함께 고치는 층별 공동 도면" testId="discover-plans">
-          <div className="discover-card-grid">
-            {plans.data!.map((p) => (
-              <Link key={p.id} to={`/explore/saunas/${p.sauna_id}?tab=plans`} className="discover-plan" data-testid="discover-plan">
-                <div className="discover-plan-thumb">
-                  <PlanThumb plan={p.canvas_data} category={p.sauna?.category as Category | undefined} title={p.title} />
-                </div>
-                <div className="dex-card-body">
-                  <h3>{p.sauna?.name ?? '목욕탕'}</h3>
-                  <p>{[p.floor, p.title].filter(Boolean).join(' · ')}</p>
-                  <p className="num">{p.version}판{p.updated_by_name && ` · ${p.updated_by_name}`}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </Section>
-      )}
       {reportId && <ReportSheet open onClose={() => setReportId(null)} target="review" targetId={reportId} title="한줄평 신고" />}
-    </>
-  );
-}
-
-/** 신규 장소: 1곳이면 가로형 카드, 2곳 이상이면 그리드. */
-function NewList({ items }: { items: SaunaDirectoryRow[] }) {
-  if (items.length === 1) return <PlaceCard s={items[0]} wide foot={<span className="text-mute num">{formatDotDate(items[0].created_at)} 등록</span>} />;
-  return (
-    <div className="discover-card-grid">
-      {items.map((s) => (
-        <PlaceCard key={s.id} s={s} foot={<span className="text-mute num">{formatDotDate(s.created_at)} 등록</span>} />
-      ))}
-    </div>
-  );
-}
-
-// ── 인기탕 ────────────────────────────────────────────────────────────────
-function PopularTab({ available }: { available?: Record<DiscoverMetric, boolean> }) {
-  const [params, setParams] = useSearchParams();
-  const { region, category } = useFilters();
-  const metrics = METRIC_ORDER.filter((m) => available?.[m]);
-  const requested = params.get('metric') as DiscoverMetric | null;
-  const metric = requested && metrics.includes(requested) ? requested : metrics[0];
-  const periodParam = params.get('period') as DiscoverPeriod | null;
-  const period: DiscoverPeriod = PERIOD_METRICS.includes(metric) ? (periodParam && periodParam in PERIOD_LABEL ? periodParam : '30d') : 'all';
-  const set = (k: string, v: string | null) =>
-    setParams(
-      (p) => {
-        if (v) p.set(k, v);
-        else p.delete(k);
-        return p;
-      },
-      { preventScrollReset: true, replace: true },
-    );
-  const list = useInfiniteQuery({
-    queryKey: ['discover', 'saunas', metric, period, region, category],
-    enabled: Boolean(metric),
-    initialPageParam: 0,
-    queryFn: ({ pageParam }) => api.discoverSaunas({ metric, period, region, category, offset: pageParam, limit: 20 }),
-    getNextPageParam: (last, pages) => {
-      const n = pages.reduce((a, p) => a + p.items.length, 0);
-      return n < last.total && last.items.length ? n : undefined;
-    },
-  });
-  if (!metric) return null;
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
-  return (
-    <>
-      <div className="discover-controls">
-        <Select value={metric} onChange={(e) => set('metric', e.target.value)} aria-label="인기 기준" className="h-9 w-auto" data-testid="popular-metric">
-          {metrics.map((m) => (
-            <option key={m} value={m}>
-              {METRIC_LABEL[m]}
-            </option>
-          ))}
-        </Select>
-        {PERIOD_METRICS.includes(metric) && (
-          <Chips label="기간" value={period} options={(Object.keys(PERIOD_LABEL) as DiscoverPeriod[]).map((id) => ({ id, label: PERIOD_LABEL[id] }))} onChange={(v) => set('period', v === '30d' ? null : v)} />
-        )}
-      </div>
-      <PlaceFilters />
-      <p className="discover-note">
-        {PERIOD_METRICS.includes(metric) || metric === 'revisit'
-          ? `${metric === 'revisit' ? '전체 기간' : PERIOD_LABEL[period]} · 방문 통계 집계에 동의한 한탕주의자 기록 기준, 방문자 5명 이상인 목욕탕만 표시합니다.`
-          : metric === 'rating'
-            ? '방문이 확인된 평가 3명 이상인 목욕탕의 평균입니다(평점 비공개 포함, 기간 구분 없음).'
-            : '공개된 평가 기준입니다(기간 구분 없음).'}
-      </p>
-      {list.error ? (
-        <SectionError error={list.error} onRetry={() => list.refetch()} />
-      ) : list.isLoading ? (
-        <Skeleton rows={5} />
-      ) : items.length === 0 ? (
-        <p className="discover-empty">이 조건에서 공개할 수 있는 집계가 아직 없습니다.</p>
-      ) : (
-        <ol className="discover-rank-list" data-testid="popular-list">
-          {items.map((s, i) => (
-            <RankRow key={s.sauna_id} rank={i + 1} s={s} metric={metric} />
-          ))}
-        </ol>
-      )}
-      {list.hasNextPage && (
-        <div className="discover-more">
-          <Button size="sm" loading={list.isFetchingNextPage} onClick={() => list.fetchNextPage()}>
-            더 보기
-          </Button>
-        </div>
-      )}
     </>
   );
 }
@@ -599,39 +366,6 @@ function ReviewsTab() {
       )}
       <p className="discover-note">날짜는 한줄평을 공개하거나 고친 날입니다. 방문 날짜는 공개되지 않습니다.</p>
       {reportId && <ReportSheet open onClose={() => setReportId(null)} target="review" targetId={reportId} title="한줄평 신고" />}
-    </>
-  );
-}
-
-// ── 신규탕 ────────────────────────────────────────────────────────────────
-const NEW_PAGE = 24;
-function NewTab() {
-  const dir = useDirectory();
-  const { region, category } = useFilters();
-  const [shown, setShown] = useState(NEW_PAGE);
-  const items = (dir.data ?? []).filter((s) => isActive(s) && (!category || s.category === category) && (!region || provinceOfSauna(s) === region));
-  return (
-    <>
-      <PlaceFilters />
-      <p className="discover-note">한탕주의보에 등록된 순서입니다. 실제 개업일과는 관계없습니다.</p>
-      {dir.error ? (
-        <SectionError error={dir.error} onRetry={() => dir.refetch()} />
-      ) : dir.isLoading ? (
-        <Skeleton kind="card" rows={4} />
-      ) : items.length === 0 ? (
-        <p className="discover-empty">{region || category ? '이 조건으로 등록된 목욕탕이 없습니다.' : '아직 등록된 목욕탕이 없습니다.'}</p>
-      ) : (
-        <div data-testid="discover-new-list">
-          <NewList items={items.slice(0, shown)} />
-        </div>
-      )}
-      {items.length > shown && (
-        <div className="discover-more">
-          <Button size="sm" onClick={() => setShown((n) => n + NEW_PAGE)}>
-            더 보기
-          </Button>
-        </div>
-      )}
     </>
   );
 }
