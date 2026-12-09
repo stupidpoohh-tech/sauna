@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/assets/*",
+    "/brand/*",
+    "/icons/*",
+    "/maps/*",
+    "/social/*",
+    "/apple-touch-icon.png",
+    "/bath-atlas.webp",
+    "/bath-sprites.jpeg",
+    "/brand-logo.png",
+    "/manifest.webmanifest",
+    "/robots.txt",
+    "/sw.js",
+    "/brand-logo.webp"
+  ]
+}

@@ -8,6 +8,7 @@ import { HomePage } from '@/pages/HomePage';
 import { apiOrNull } from '@/lib/api';
 import { trackPage } from '@/lib/analytics/tracker';
 import { routePattern } from '@/lib/analytics/route';
+import { useDefaultTitle } from '@/lib/seo/title';
 import { useAuth } from '@/stores/auth';
 import { AppShell } from '@/components/layout/AppShell';
 import { RequireAuth } from '@/components/layout/RequireAuth';
@@ -34,6 +35,7 @@ import { AdminIllustrations } from '@/pages/AdminIllustrations';
 import { AdminPlacePage, AdminPlacesPage, PlaceEditPage } from '@/pages/AdminPlacePage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { NotFoundPage, SetupRequiredPage } from '@/pages/MiscPages';
+import { TopicPage } from '@/pages/TopicPage';
 import './desktop.css';
 
 const EditorPage = lazy(() => import('@/pages/EditorPage').then((m) => ({ default: m.EditorPage })));
@@ -87,6 +89,7 @@ const auth = (node: ReactNode) => <RequireAuth>{node}</RequireAuth>;
 /** 화면 이동마다 화면 패턴 1건(page_view). 주소의 ID·쿼리는 남기지 않습니다. */
 function PageTracker() {
   const { pathname } = useLocation();
+  useDefaultTitle(pathname);
   useEffect(() => {
     const route = routePattern(pathname);
     if (route) trackPage(route);
@@ -121,6 +124,9 @@ const router = createBrowserRouter([
           { path: '/explore/saunas/:saunaId/compare', element: <ComparePage /> },
           { path: '/explore/saunas/:saunaId/edit', element: auth(<PlaceEditPage />) },
           { path: '/explore/plans/:publicationId', element: <PublicationPage /> },
+          { path: '/explore/area/:region', element: <TopicPage /> },
+          { path: '/explore/area/:region/:feature', element: <TopicPage /> },
+          { path: '/explore/feature/:feature', element: <TopicPage /> },
           { path: '/auth/login', element: <LoginPage /> },
           { path: '/auth/signup', element: <SignupPage /> },
           { path: '/my', element: auth(<MyHomePage />) },

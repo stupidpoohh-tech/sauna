@@ -16,6 +16,8 @@ import { FoodBoard, PlaceInformation } from './PlaceInformation';
 import { FloorplanGallery } from './FloorplanGallery';
 import { SaunaReviews } from '@/components/social/Reviews';
 import { PublicScore } from '@/components/social/bits';
+import { useDocumentTitle } from '@/lib/seo/title';
+import { saunaTitle } from '@/lib/seo/meta';
 import './place-detail.css';
 
 // 진입 경로별 기본 탭: 도감·MY(개인 장소 경로) → 나의 한탕, 홈·탕방 장소 카드·직접 접속·비로그인 → 정보, 탕방 한줄평 → ?tab=reviews, 공개 도면 → ?tab=plans
@@ -37,6 +39,8 @@ export function PlaceDetailPage({personal=false}:{personal?:boolean}) {
   const tab=available.some(t=>t.id===requested) ? requested! : personal&&user?'my':'info';
   const s=q.data ?? summary?.sauna;
   const name=summary?.name ?? s?.name ?? '';
+  // 공개 상세만 탭 제목을 장소 공개 이름으로(개인 별칭은 쓰지 않음). 서버 초기 HTML과 같은 규칙입니다.
+  useDocumentTitle(!personal&&q.data ? saunaTitle(q.data) : null);
   const newVisit=summary?`/visits/new?place=${summary.place.id}`:`/visits/new?sauna=${id}`;
   const login=(to:string)=>navigate(user?to:`/auth/login?next=${encodeURIComponent(to)}`);
   const wish=useMyMutation(async()=>{
@@ -55,7 +59,7 @@ export function PlaceDetailPage({personal=false}:{personal?:boolean}) {
   if(personal&&!summary || !personal&&!s)return <EmptyState title="장소를 찾을 수 없습니다" action={<ButtonLink to="/">홈으로</ButtonLink>}/>;
   const visits=summary?my.atlas!.data.visits.filter(v=>v.user_place_id===summary.place.id&&v.visit_date<=my.atlas!.today):[];
   return <article className="place-detail">
-    <nav className="place-global" aria-label="주 메뉴"><Link to="/"><img src="/brand-logo.png" alt="한탕주의보"/></Link><div>{[['/','홈'],['/discover','탕방'],['/my/collection','한탕 도감'],['/visits/new','한탕 완료'],['/my','MY']].map(([to,label])=><NavLink key={to} to={to} end>{label}</NavLink>)}</div>{user?<span aria-hidden="true"/>:<Link to={`/auth/login?next=${encodeURIComponent(location.pathname)}`}>로그인</Link>}</nav>
+    <nav className="place-global" aria-label="주 메뉴"><Link to="/"><img src="/brand-logo.webp" alt="한탕주의보" width={564} height={188}/></Link><div>{[['/','홈'],['/discover','탕방'],['/my/collection','한탕 도감'],['/visits/new','한탕 완료'],['/my','MY']].map(([to,label])=><NavLink key={to} to={to} end>{label}</NavLink>)}</div>{user?<span aria-hidden="true"/>:<Link to={`/auth/login?next=${encodeURIComponent(location.pathname)}`}>로그인</Link>}</nav>
     <div className="place-toolbar"><IconButton label="뒤로" onClick={()=>window.history.state?.idx>0?navigate(-1):navigate(personal?'/my/collection':'/')}><ArrowLeft size={20}/></IconButton><p className="place-breadcrumb"><Link to={personal?'/my/collection':'/'}>{personal?'한탕 도감':'홈'}</Link><span>/</span>{name}</p><div className="place-toolbar-actions">{s&&id&&<IconButton label="장소 정보 수정" onClick={()=>login(`/explore/saunas/${id}/edit`)} data-testid="toolbar-place-edit"><Pencil size={20}/></IconButton>}<IconButton label={summary?.wishlist?'한탕 계획 취소':'한탕 계획 저장'} onClick={toggleWish} disabled={wish.isPending||!!user&&(my.isLoading||!!my.error)} active={!!summary?.wishlist}><Bookmark size={20} fill={summary?.wishlist?'currentColor':'none'}/></IconButton><IconButton label="더보기" onClick={()=>setMenu(true)}><MoreHorizontal size={22}/></IconButton></div></div>
     <header className="place-hero"><div className="place-artwork">{summary?.collectionNumber&&<span className="place-number">NO. {String(summary.collectionNumber).padStart(3,'0')}</span>}<SaunaIllustration id={id} name={name} category={s?.category??summary?.category} size={320} detail/></div>
       <div className="place-summary"><p className="place-category">{categoryLabel(s?.category??summary?.category)}</p><h1>{name}</h1>{s&&<OperatingTag status={s.operating_status}/>}{s&&<FeatureTags s={s} className="place-feature-tags"/>}<p className="place-address">{s?.address??summary?.region??'주소 미등록'}</p>{q.data&&q.data.review_count>0&&<p className="place-public-score" data-testid="public-score"><PublicScore avg={q.data.avg_rating} count={q.data.review_count}/> <span className="text-mute">평균 평점</span></p>}

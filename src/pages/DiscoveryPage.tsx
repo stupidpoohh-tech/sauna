@@ -100,7 +100,7 @@ export function DiscoveryPage() {
 }
 
 // ── 공용 조각 ──────────────────────────────────────────────────────────────
-function Section({ title, caption, children, testId, className }: { title: string; caption?: ReactNode; children: ReactNode; testId?: string; className?: string }) {
+export function Section({ title, caption, children, testId, className }: { title: string; caption?: ReactNode; children: ReactNode; testId?: string; className?: string }) {
   return (
     <section className={cn('discover-section', className)} data-testid={testId}>
       <div className="discover-section-head">
@@ -241,7 +241,7 @@ function SaveIcon({ saunaId, name }: { saunaId: string; name: string }) {
 }
 
 /** 공용 유형 그림 기반 장소 카드(도감 카드 디자인 재사용, 도감 번호·완료 도장 없음). 카드 링크와 저장 버튼은 형제 요소입니다. */
-function PlaceCard({ s, foot, wide }: { s: { id: string; name: string; category: Category; region: string | null; address: string | null }; foot?: ReactNode; wide?: boolean }) {
+export function PlaceCard({ s, foot, wide }: { s: { id: string; name: string; category: Category; region: string | null; address: string | null }; foot?: ReactNode; wide?: boolean }) {
   return (
     <div className={cn('discover-card', wide && 'is-wide')} data-testid="discover-card">
       <Link to={placeHref(s.id)} className="discover-card-link">

@@ -10,7 +10,7 @@ import { IntroGuide } from './IntroGuide';
 export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
-      <img src="/brand-logo.png" className="brand-logo" alt="한탕주의보" />
+      <img src="/brand-logo.webp" className="brand-logo" alt="한탕주의보" width={564} height={188} />
     </span>
   );
 }

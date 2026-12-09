@@ -21,6 +21,8 @@ const PATTERNS: [RegExp, string | null][] = [
   [/^\/editor\/[^/]+$/, '/editor/:id'],
   [/^\/saunas\/new$/, '/saunas/new'],
   [/^\/admin(\/.*)?$/, null], // 관리자 사용은 집계하지 않음
+  // 지역·시설 목록(검색 유입용). 운영 DB 허용 목록(analytics_routes)에 없으므로 마이그레이션 전까지 기록하지 않습니다.
+  [/^\/explore\/(area|feature)\/.+$/, null],
 ];
 
 export function routePattern(pathname: string): string | null {

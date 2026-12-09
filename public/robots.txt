@@ -1,0 +1,8 @@
+# 한탕주의보(SAUNA ALERT)
+# robots.txt는 개인정보 보호 수단이 아닙니다. 개인 화면은 noindex(초기 HTML·X-Robots-Tag)로, 데이터는 Supabase RLS로 보호합니다.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+Sitemap: https://sauna-alert.pages.dev/sitemap.xml

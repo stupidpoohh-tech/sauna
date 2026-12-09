@@ -117,9 +117,16 @@ npm run test:e2e                                 # E2E (Playwright, 로컬 모�
 
 - `docs/SETUP.md` 설치·마이그레이션 순서 · `docs/TESTING.md` 테스트
 - `docs/PLACE_INFO.md` 장소 정보·사용자 수정·변경 이력 · `docs/SOCIAL.md` 프로필·공개 설정·평가
-- `docs/DISCOVERY.md` 탕방 · `docs/ARCHITECTURE.md` 구조
+- `docs/DISCOVERY.md` 탕방 · `docs/ARCHITECTURE.md` 구조 · `docs/SEO.md` 검색엔진 최적화
 
 ## 추가 (2026-12-09 오후)
 - 탕 도면 공동 편집으로 변경: `docs/SHARED_PLANS.md`. 마이그레이션 `20261215000000_shared_floor_plans.sql`은 **운영 미적용**(테스트 DB에서만 확인). 적용 전 백업.
 - 장소 상세 구역별 연필 수정 버튼, 홈 '내 주변' 버튼 제거(지도 현재 위치 버튼이 거리순 정렬을 엶), 구글 서치 콘솔 확인 메타 태그, 홈 화면 아이콘 교체, 한탕 도감 비로그인 예시 화면.
 - 검증: 단위 94/94, DB 64/64, E2E 19/19.
+
+## 추가 (2026-12-09 저녁) — 검색엔진 최적화
+- `docs/SEO.md`. Pages Functions(`functions/[[path]].ts`, `functions/sitemap.xml.ts` → `server/seo.ts`)가 첫 요청 HTML에 경로별 제목·설명·canonical·OG·JSON-LD·본문 요약을 넣음. 화면은 React 그대로.
+- 공개 장소 상세(없거나 숨김 → 404), 지역·시설 페이지(`/explore/area/:region(/:feature)`, `/explore/feature/:feature`, 공개 장소 3곳 미만 noindex), 개인·관리자·프로필·도면 noindex, `/sitemap.xml`(lastmod=실제 변경일), `public/robots.txt`, `public/_routes.json`.
+- 성능: React를 그래프 묶음에서 분리(첫 화면에서 charts 제외), 로고·홈 배너 webp.
+- 마이그레이션 없음. 운영 배포 후 확인은 `docs/SEO.md` 9절(아직 운영에서 확인하지 않음).
+- 검증: 단위 126/126, DB 78/78, E2E 22/22, 로컬 wrangler pages dev(가짜 Supabase 응답)로 상태 코드·헤더·HTML·사이트맵 확인.

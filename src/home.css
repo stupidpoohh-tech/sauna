@@ -2,7 +2,7 @@
 .home-header{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;padding:6px 0 10px;gap:0}
 .home-logo{display:flex;align-items:center;justify-content:center;height:52px}.home-header .brand-logo{width:156px;height:52px;object-fit:contain}
 .home-global-nav{display:flex;justify-content:center;gap:32px;font-size:13px;min-height:36px;align-items:center}.home-global-nav a{padding:8px 4px}.home-global-nav .active{color:#075bb5;font-weight:700}
-.home-hero{aspect-ratio:1536/658;border-radius:12px;overflow:hidden;background:#b5e6f5 url('/brand/home-landscape.jpg') center/cover no-repeat;display:flex;align-items:center}
+.home-hero{aspect-ratio:1536/658;border-radius:12px;overflow:hidden;background:#b5e6f5 url('/brand/home-landscape.webp') center/cover no-repeat;display:flex;align-items:center}
 .home-hero-copy{padding:24px 36px;color:#103b73}.home-hero-copy p{font-size:13px;line-height:1.4}.home-hero-copy h1{font-size:46px;font-weight:850;letter-spacing:-.045em;line-height:1.06;margin:10px 0}.home-hero-copy em{font-style:normal;color:#ec2735}.home-mobile-break{display:none}
 .home-search{display:flex;align-items:center;height:48px;border:1px solid #b3c9dc;border-radius:11px;margin:0 auto;max-width:720px;background:white;padding-right:12px}.home-search button{width:46px;height:46px;display:grid;place-items:center;flex:none;color:#075bb5}.home-search input{width:100%;min-width:0;font-size:14px;color:#24364a;outline:none;background:transparent}.home-search input::placeholder{color:#73859a}.home-search:focus-within{outline:2px solid #dceef8;border-color:#075bb5}
 .home-personal{display:grid;grid-template-columns:5fr 7fr;gap:24px;align-items:start}

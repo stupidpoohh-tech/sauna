@@ -1444,6 +1444,46 @@ await scenario('관리자 장소 숨기기·다시 공개·완전 삭제 — 개
   check('개인 기록은 남고 연결만 끊김', [kept?.sauna_id ?? null, kept?.custom_name], [null, '삭제테스트탕']);
 });
 
+await scenario('지역·시설 목록 — 공개 장소만, 실제 링크, 탭 제목', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go('/');
+  const ids = await page.evaluate((k) => {
+    const x = JSON.parse(localStorage.getItem(k));
+    const base = x.saunas.find((s) => s.visibility === 'public');
+    const add = (name, visibility, outdoor) => {
+      const id = crypto.randomUUID();
+      x.saunas.push({ ...base, id, name, normalized_name: name, region: '제주 제주시', address: '제주특별자치도 제주시 테스트로 1', visibility, outdoor_bath: outdoor, external_place_id: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+      return id;
+    };
+    const pub = [add('제주탕가', 'public', 'yes'), add('제주탕나', 'public', 'yes'), add('제주탕다', 'public', 'no')];
+    add('제주숨김탕', 'hidden', 'yes');
+    localStorage.setItem(k, JSON.stringify(x));
+    return pub;
+  }, DB_KEY);
+  const x = await db();
+  const expected = x.saunas.filter((s) => s.visibility === 'public' && /^제주/.test(s.region ?? s.address ?? '')).map((s) => s.id).sort();
+  checkTrue('추가한 공개 장소 포함', ids.every((id) => expected.includes(id)), expected.length);
+  const label = '제주';
+  const PROV = { 제주: 'jeju' };
+  await go(`/explore/area/${PROV[label]}`);
+  await page.waitForSelector('[data-testid="topic-list"]');
+  const hrefs = await page.locator('[data-testid="topic-list"] a.discover-card-link').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  check('지역 목록 = 그 지역 공개 장소', hrefs.map((h) => h.replace('/explore/saunas/', '')).sort(), expected);
+  checkTrue('숨긴 장소 제외', !/제주숨김탕/.test(await page.locator('main').innerText()), null);
+  check('탭 제목', await page.title(), `${label} 목욕탕·사우나·찜질방 목록 | 한탕주의보`);
+  await page.locator('[data-testid="topic-list"] a.discover-card-link').first().click();
+  await page.waitForURL(/\/explore\/saunas\//);
+  await page.waitForFunction(() => document.title.includes('이용 요금'), null, { timeout: 5000 }).catch(() => {});
+  checkTrue('카드 링크로 상세 이동·상세 탭 제목', / 이용 요금·운영시간·시설·후기 \| 한탕주의보$/.test(await page.title()), await page.title());
+  await go('/explore/area/atlantis');
+  checkTrue('없는 지역은 없는 화면', /페이지를 찾을 수 없습니다/.test(await page.locator('main').innerText()), null);
+  await go('/explore/feature/outdoor-bath');
+  await page.waitForSelector('[data-testid="topic-list"]');
+  const outdoor = x.saunas.filter((s) => s.visibility === 'public' && s.outdoor_bath === 'yes').length;
+  check('시설 목록 = 노천탕 있음 공개 장소 수', await page.locator('[data-testid="topic-list"] [data-testid="discover-card"]').count(), outdoor);
+  await shot('topic-area-390');
+});
+
 current = { name: '런타임 오류', checks: [], ok: true };
 check('페이지 오류 없음', pageErrors, []);
 results.push(current);
