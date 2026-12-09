@@ -118,7 +118,7 @@ export function GlobalSearch() {
             ['sauna', '목욕탕'],
             ['user', '한탕주의자'],
           ].map(([v, label]) => (
-            <button key={v} type="button" role="tab" aria-selected={(v === 'user') === userMode} onClick={() => set({ type: v === 'user' ? 'user' : null })} data-testid={`search-type-${v}`}>
+            <button key={v} type="button" role="tab" aria-selected={(v === 'user') === userMode} onClick={() => set({ type: v === 'user' ? 'user' : null, q: text.trim() || null })} data-testid={`search-type-${v}`}>
               {label}
             </button>
           ))}

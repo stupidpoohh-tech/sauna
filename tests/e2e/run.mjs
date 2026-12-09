@@ -968,8 +968,8 @@ await scenario('탕방 — 5칸 메뉴, 실데이터만, 집계 동의, 한줄�
   // PC: 탕방 메뉴
   await page.setViewportSize({ width: 1280, height: 900 });
   await go('/discover');
-  const side = await page.locator('aside nav[aria-label="주 메뉴"] a').allInnerTexts();
-  check('PC 메뉴 순서', side.map((t) => t.trim()), ['홈', '탕방', '한탕 도감', '한탕 완료', 'MY']);
+  const side = await page.locator('.desktop-header nav[aria-label="주 메뉴"] a').allInnerTexts();
+  check('PC 메뉴 순서(상단 헤더)', side.map((t) => t.trim()), ['홈', '탕방', '한탕 도감', 'MY', '한탕 완료']);
   await shot('discover-recommend-1280');
   await page.setViewportSize({ width: 390, height: 844 });
 });
