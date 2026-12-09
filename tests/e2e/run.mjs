@@ -517,7 +517,8 @@ await scenario('위치 확인 후 평면도 공개, 탐색 노출, 좋아요와 
   checkTrue('홈 목록의 방문 배지는 로그인한 본인 기록', exploreText.includes('10회 한탕'), exploreText.slice(0, 200));
   await go(`/explore/saunas/${pub.sauna_id}`);
   const saunaText = await page.locator('main').innerText();
-  checkTrue('공개 상세 기본 탭은 목욕탕 정보', saunaText.includes('목욕탕 정보'), null);
+  check('공개 상세 기본 탭은 정보', await page.locator('#place-tab-info').getAttribute('aria-selected'), 'true');
+  check('상세 탭 5개(정보·먹거리·한줄평·탕 도면·나의 한탕)', await page.locator('.place-tabs [role=tab]').allInnerTexts(), ['정보', '먹거리', '한줄평', '탕 도면', '나의 한탕']);
   checkTrue('공개 상세에 입력하지 않은 정보(연락처)를 만들어 표시하지 않음', !saunaText.includes('연락처'), null);
   checkTrue('공개 상세에 개인 메모·방문 기록 비노출', !saunaText.includes('번째 방문') && !saunaText.includes('번째 한탕'), null);
   // 본인 도면은 '나의 탕 도면'에 묶여 보이므로 공개 도면 상세는 주소로 직접 엽니다.
@@ -954,6 +955,188 @@ await scenario('탕방 — 5칸 메뉴, 실데이터만, 집계 동의, 한줄�
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
+let INFO_A = null;
+await scenario('장소 정보 — 관리자 입력·JSON 부분 업데이트·복수 조건 필터·상세 반영', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const d0 = await db();
+  const pubs = d0.saunas.filter((x) => x.visibility === 'public');
+  checkTrue('공개 장소 3곳 이상', pubs.length >= 3, pubs.length);
+  const [A, B, C] = pubs;
+  INFO_A = A.id;
+  const before = { visits: d0.visits.length, reviews: d0.reviews.length, plans: d0.plans.length, saunas: d0.saunas.map((x) => [x.id, x.name, x.category, x.address, x.latitude]) };
+
+  // 전국한탕: 대표 유형 칩 대신 핵심 속성 4개 + 필터
+  await go('/');
+  await page.waitForSelector('[data-testid="feature-filters"]');
+  const chips = await page.locator('[data-testid="feature-filters"] button').allInnerTexts();
+  check('상단 필터 = 전체·여성전용·프라이빗·노천탕·불가마·필터', chips.map((t) => t.replace(/\d+$/, '').trim()), ['전체', '여성전용', '프라이빗', '노천탕', '불가마', '필터']);
+  checkTrue('시설 유형(찜질방·온천 등) 필터 없음', !chips.some((t) => /찜질방|온천|한증막|사우나|목욕탕/.test(t)), chips);
+  await page.click('[data-testid="feature-outdoor_bath"]');
+  await page.waitForTimeout(300);
+  check('미확인 장소는 노천탕 조건에서 제외(0곳)', await page.locator('[data-testid="sauna-row"]').count(), 0);
+  await page.click('[data-testid="feature-filters"] button:first-child');
+
+  // 관리자: 시설·편의(확인된 항목만), 운영시간, 요금, 먹거리
+  await go(`/admin/places/${A.id}?tab=status`);
+  await page.waitForSelector('[data-testid="admin-place"]');
+  for (const k of ['outdoor_bath', 'fire_kiln', 'restaurant']) await page.click(`[data-testid="tri-${k}"] [role=radio]:has-text("있음")`);
+  await page.click('[data-testid="tri-snack_bar"] [role=radio]:has-text("없음")');
+  await page.click('[data-testid="admin-save"]');
+  await page.waitForTimeout(300);
+  let d = await db();
+  let a = d.saunas.find((x) => x.id === A.id);
+  check('시설 저장(있음/없음) · 나머지는 미확인 유지', [a.outdoor_bath, a.fire_kiln, a.restaurant, a.snack_bar, a.women_only, a.parking], ['yes', 'yes', 'yes', 'no', 'unknown', 'unknown']);
+
+  await page.click('[data-testid="admin-tab-hours"]');
+  await page.click('[data-testid="mode-daily"]');
+  await page.fill('[data-testid="h-main-open"]', '06:00');
+  await page.fill('[data-testid="h-main-close"]', '23:00');
+  await page.fill('#h-last', '22:00');
+  await page.click('[data-testid="closed-wed"]');
+  await page.click('[data-testid="admin-save"]');
+  await page.waitForTimeout(300);
+  d = await db();
+  check('매일 동일 입력 → 7개 요일 행(수 휴무)', d.info[A.id].hours.map((h) => h.status).join(','), 'open,open,closed,open,open,open,open');
+
+  await page.click('[data-testid="admin-tab-prices"]');
+  await page.click('.admin-presets button:has-text("기본 목욕료")');
+  await page.click('.admin-presets button:has-text("세신")');
+  await page.locator('[data-testid="price-row"] input[aria-label="금액"]').nth(0).fill('12000');
+  await page.locator('[data-testid="price-row"] input[aria-label="금액"]').nth(1).fill('30000');
+  await page.click('[data-testid="add-price"]');
+  await page.locator('[data-testid="price-row"] input[aria-label="요금명"]').nth(2).fill('찜질복 대여');
+  await page.click('[data-testid="admin-save"]');
+  await page.waitForTimeout(300);
+  d = await db();
+  check('요금 3개 저장 · 미입력 금액은 미확인(null) · 대표는 기본 목욕료', d.info[A.id].prices.map((p) => [p.name, p.amount, p.is_representative]), [['기본 목욕료', 12000, true], ['세신', 30000, false], ['찜질복 대여', null, false]]);
+  await page.locator('[data-testid="price-row"]').nth(2).locator('button[aria-label$="삭제"]').click();
+  await page.click('[data-testid="admin-save"]');
+  await page.click('[role=dialog] button:has-text("삭제하고 저장")');
+  await page.waitForTimeout(300);
+  check('요금 삭제는 확인 후 반영', (await db()).info[A.id].prices.length, 2);
+
+  await page.click('[data-testid="admin-tab-menus"]');
+  await page.click('[data-testid="add-menu"]');
+  await page.locator('[data-testid="menu-row"] input[aria-label="메뉴명"]').nth(0).fill('미역국 정식');
+  await page.locator('[data-testid="menu-row"] input[aria-label="가격"]').nth(0).fill('9000');
+  await page.locator('[data-testid="menu-row"] input[aria-label="메뉴명"]').nth(0).press('Enter');
+  await page.locator('[data-testid="menu-row"] select[aria-label="카테고리"]').nth(1).selectOption('drink');
+  await page.locator('[data-testid="menu-row"] input[aria-label="메뉴명"]').nth(1).fill('식혜');
+  await page.locator('[data-testid="menu-row"] select[aria-label="판매처"]').nth(1).selectOption('snack_bar');
+  await page.click('[data-testid="add-menu"]');
+  await page.locator('[data-testid="menu-row"] input[aria-label="메뉴명"]').nth(2).fill('옛날 도시락');
+  await page.locator('[data-testid="menu-row"] select[aria-label="판매 상태"]').nth(2).selectOption('ended');
+  const menuWarn = await page.locator('main').innerText();
+  checkTrue('매점 ‘없음’인데 매점 메뉴가 있으면 확인 요청', menuWarn.includes('매점 판매 메뉴가 있는데'), null);
+  await page.click('[data-testid="admin-save"]');
+  await page.waitForTimeout(300);
+  d = await db();
+  check('엔터로 연속 입력 · 가격 미확인 메뉴도 등록', d.info[A.id].menus.map((m) => [m.name, m.category, m.amount, m.availability]), [['미역국 정식', 'meal', 9000, 'on_sale'], ['식혜', 'drink', null, 'on_sale'], ['옛날 도시락', 'meal', null, 'ended']]);
+
+  // JSON: 검증·대상 확인·미리보기·확인 후 저장, 반복 입력 시 중복 없음, 부분 업데이트
+  await go(`/admin/places/${B.id}?tab=json`);
+  const json = { schemaVersion: 1, placeId: B.id, basicInfo: { address: null, phone: null, reservationPolicy: 'required' }, features: { outdoorBath: 'yes', private: 'no', womenOnly: 'unknown' }, amenities: { parking: 'yes' }, businessHours: { timezone: 'Asia/Seoul', mode: '24h' }, prices: [{ name: '기본 목욕료', amount: 25000, unit: 'person', isRepresentative: true }, { name: '세신', amount: 35000, unit: 'session' }], food: { menus: [{ category: 'snack', name: '맥반석 계란', amount: 2000, unitLabel: '2개', vendorType: 'snack_bar' }] }, verifiedAt: '2026-12-01', source: '전화 확인' };
+  await page.fill('[data-testid="json-input"]', JSON.stringify({ ...json, placeId: A.id }));
+  await page.click('[data-testid="json-check"]');
+  checkTrue('다른 장소 ID는 오류로 막음', (await text('[data-testid="json-errors"]')).includes('placeId'), null);
+  check('오류 시 저장 버튼 없음', await page.locator('[data-testid="json-save"]').count(), 0);
+  await page.fill('[data-testid="json-input"]', JSON.stringify(json));
+  await page.click('[data-testid="json-check"]');
+  const preview = await text('[data-testid="json-preview"]');
+  checkTrue('미리보기에 대상 장소와 변경 전후', preview.includes(B.name) && preview.includes('노천탕') && preview.includes('25,000원'), preview.slice(0, 300));
+  checkTrue('저장 전 확인 필요', await page.locator('[data-testid="json-save"]').isDisabled(), null);
+  await page.check('[data-testid="json-agree"]');
+  await page.click('[data-testid="json-save"]');
+  await page.waitForSelector('[data-testid="json-result"]');
+  d = await db();
+  const b = d.saunas.find((x) => x.id === B.id);
+  check('JSON 저장 — 속성·예약·확인일·출처', [b.outdoor_bath, b.is_private, b.women_only, b.parking, b.reservation_policy, b.last_verified_at, b.information_source], ['yes', 'no', 'unknown', 'yes', 'required', '2026-12-01', '전화 확인']);
+  check('JSON의 null 주소는 기존 주소 유지', b.address, B.address);
+  await page.fill('[data-testid="json-input"]', JSON.stringify(json));
+  await page.click('[data-testid="json-check"]');
+  checkTrue('같은 JSON 반복 입력 → 변경 없음', (await text('[data-testid="json-preview"]')).includes('달라지는 내용이 없습니다'), null);
+  await page.fill('[data-testid="json-input"]', JSON.stringify({ schemaVersion: 1, food: { menus: [{ category: 'drink', name: '바나나우유', amount: 2000, vendorType: 'snack_bar' }] } }));
+  await page.click('[data-testid="json-check"]');
+  await page.check('[data-testid="json-agree"]');
+  await page.click('[data-testid="json-save"]');
+  await page.waitForSelector('[data-testid="json-result"]');
+  d = await db();
+  check('먹거리만 담은 JSON은 요금·운영시간·주소를 지우지 않음', [d.info[B.id].prices.length, d.info[B.id].hours.length, d.info[B.id].menus.length, d.saunas.find((x) => x.id === B.id).address], [2, 7, 2, B.address]);
+
+  // 필터: 속성 AND, 가격대 OR, 운영 조건, 정렬, 지도·목록 같은 결과
+  await go('/');
+  await page.click('[data-testid="feature-outdoor_bath"]');
+  await page.waitForTimeout(300);
+  let names = await page.locator('[data-testid="sauna-row"] .explorer-row-title').allInnerTexts();
+  check('노천탕 = A, B', names.sort(), [A.name, B.name].sort());
+  await page.click('[data-testid="feature-fire_kiln"]');
+  await page.waitForTimeout(300);
+  names = await page.locator('[data-testid="sauna-row"] .explorer-row-title').allInnerTexts();
+  check('노천탕 + 불가마(AND) = A', names, [A.name]);
+  check('복수 선택 유지(다른 속성 해제 안 됨)', new URL(page.url()).searchParams.get('f'), 'outdoor_bath,fire_kiln');
+  const rowText = await page.locator('[data-testid="sauna-row"]').first().innerText();
+  checkTrue('카드에 대표 가격과 확인된 속성 태그', rowText.includes('12,000원') && rowText.includes('노천탕') && rowText.includes('불가마') && !rowText.includes('여성전용'), rowText);
+  await page.click('[data-testid="feature-filters"] button:first-child');
+  await page.waitForTimeout(300);
+  check('전체 = 조건 초기화', new URL(page.url()).searchParams.get('f'), null);
+  await page.click('[data-testid="open-filters"]');
+  await page.click('[data-testid="band-3"]');
+  await page.waitForTimeout(300);
+  checkTrue('상세 필터 결과 수 = 2~3만원 1곳', (await text('[data-testid="apply-filters"]')).includes('1곳'), await text('[data-testid="apply-filters"]'));
+  await page.click('[data-testid="band-2"]');
+  await page.waitForTimeout(300);
+  checkTrue('가격대 OR = 2곳', (await text('[data-testid="apply-filters"]')).includes('2곳'), await text('[data-testid="apply-filters"]'));
+  await page.click('[data-testid="band-2"]');
+  await page.click('[data-testid="band-3"]');
+  await page.click('[data-testid="op-24h"]');
+  await page.click('[data-testid="op-open"]');
+  await page.waitForTimeout(300);
+  await shot('filter-panel-390');
+  await page.click('[data-testid="apply-filters"]');
+  names = await page.locator('[data-testid="sauna-row"] .explorer-row-title').allInnerTexts();
+  check('24시간 + 현재 영업 중 = B(운영시간 미등록 장소는 영업 중으로 단정하지 않음)', names, [B.name]);
+  check('목록 수 표시와 일치', await text('[data-testid="explorer-count"]'), '목욕탕 1곳');
+  await page.click('[data-testid="feature-filters"] button:first-child');
+  await page.waitForTimeout(300);
+  const sorts = await page.$$eval('[data-testid="explorer-sort"] option', (os) => os.map((o) => o.textContent));
+  checkTrue('가격 정보가 있으면 가격순 정렬 제공', sorts.includes('기본 목욕료 낮은 순') && sorts.includes('기본 목욕료 높은 순'), sorts);
+  await page.selectOption('[data-testid="explorer-sort"]', 'price_asc');
+  await page.waitForTimeout(300);
+  names = await page.locator('[data-testid="sauna-row"] .explorer-row-title').allInnerTexts();
+  check('가격 낮은 순: A(12,000) → B(25,000) → 가격 미확인', names.slice(0, 2), [A.name, B.name]);
+  await page.selectOption('[data-testid="explorer-sort"]', 'price_desc');
+  await page.waitForTimeout(300);
+  names = await page.locator('[data-testid="sauna-row"] .explorer-row-title').allInnerTexts();
+  check('가격 높은 순에서도 미확인은 뒤(무료 취급 안 함)', names.slice(0, 2), [B.name, A.name]);
+  await page.selectOption('[data-testid="explorer-sort"]', 'name');
+  await shot('home-filters-390');
+
+  // 상세: 정보 탭(운영시간·요금표·편의시설), 먹거리 탭(판매 종료 숨김), 정보 없는 장소
+  await go(`/explore/saunas/${A.id}`);
+  await page.waitForSelector('[data-testid="place-information"]');
+  const info = await text('[data-testid="place-information"]');
+  checkTrue('정보 탭: 정기휴무·마지막 입장·요금표·편의시설', info.includes('매주 수요일') && info.includes('22:00') && info.includes('12,000원') && info.includes('30,000원') && info.includes('식당'), info.slice(0, 400));
+  checkTrue('편의시설은 있음만 표시(매점 없음은 태그 아님)', !(await text('[data-testid="amenity-tags"]')).includes('매점'), null);
+  const hero = await text('.place-summary');
+  checkTrue('상단에 확인된 속성 태그', hero.includes('노천탕') && hero.includes('불가마'), hero);
+  await shot('place-info-390');
+  await page.click('#place-tab-food');
+  const food = await text('[data-testid="food-tab"]');
+  checkTrue('먹거리: 실제 메뉴·가격, 판매 종료 숨김', food.includes('미역국 정식') && food.includes('9,000원') && food.includes('식혜') && food.includes('가격 미확인') && !food.includes('옛날 도시락'), food);
+  await shot('place-food-390');
+  await go(`/explore/saunas/${C.id}?tab=food`);
+  check('먹거리 미등록 장소', await page.locator('[data-testid="food-tab"]').getAttribute('data-state'), 'unknown');
+  checkTrue('가상의 메뉴를 만들지 않음', !(await text('[data-testid="food-tab"]')).match(/식혜|계란|라면/), null);
+  await go(`/explore/saunas/${C.id}`);
+  check('요금 미등록 장소는 요금표 없음', await page.locator('[data-testid="price-ticket"]').count(), 0);
+
+  // 기존 데이터 보존
+  d = await db();
+  check('방문·평가·도면 수 보존', [d.visits.length, d.reviews.length, d.plans.length], [before.visits, before.reviews, before.plans]);
+  check('장소 ID·이름·대표 유형·주소·좌표 보존', d.saunas.map((x) => [x.id, x.name, x.category, x.address, x.latitude]), before.saunas);
+});
+
+
 await scenario('주요 화면 반응형 레이아웃', async () => {
   for (const w of [360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });
@@ -967,6 +1150,10 @@ await scenario('주요 화면 반응형 레이아웃', async () => {
       ['statistics', '/my/statistics'],
       ['calendar', '/my/calendar?m=2026-11'],
       ['place', null],
+      ['place-info', `/explore/saunas/${INFO_A}`],
+      ['place-food', `/explore/saunas/${INFO_A}?tab=food`],
+      ['admin-prices', `/admin/places/${INFO_A}?tab=prices`],
+      ['admin-hours', `/admin/places/${INFO_A}?tab=hours`],
       ...([360, 768, 1024].includes(w) ? [
         ['visit', '/visits/new'], ['register', '/saunas/new'], ['privacy', '/my/privacy'], ['profile-edit', '/my/profile'],
         ['settings', '/my/settings'], ['plans', '/my/plans'], ['import', '/my/import'],

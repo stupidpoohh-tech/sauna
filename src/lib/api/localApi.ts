@@ -24,6 +24,7 @@ import type {
   Wishlist,
 } from '../types';
 import { DEFAULT_PRIVACY, DISCOVERY_MIN, REVIEW_MAX, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type PublicReview, type AvatarKey, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type PublicProfile, type ReviewInput, type ReviewSort, USERNAME_RE } from '../social';
+import { UNKNOWN_INFO, bathPriceOf, is24h, mergeMenus, mergePrices, openAt, priceBandOf, validatePayload, type PlaceInfo, type PlaceInfoPayload, type SaveResult, type StatusKey } from '../placeInfo';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 const KEY = 'sauna-atlas:local:v1';
@@ -71,6 +72,8 @@ interface Db {
   reports: Report[];
   suggestions: Suggestion[];
   batches: Batch[];
+  /** 장소별 운영시간·요금·메뉴(서버의 sauna_hours·sauna_prices·sauna_menus) */
+  info?: Record<string, PlaceInfo>;
 }
 
 const now = () => new Date().toISOString();
@@ -119,7 +122,10 @@ export class LocalApi implements AtlasApi {
     try {
       const raw = localStorage.getItem(KEY);
       if (!raw) return emptyDb();
-      return { ...emptyDb(), ...(JSON.parse(raw) as Partial<Db>) };
+      const db = { ...emptyDb(), ...(JSON.parse(raw) as Partial<Db>) };
+      // 이전 버전에서 저장한 장소는 새 정보 열이 없으므로 미확인으로 채웁니다(서버 마이그레이션 기본값과 같음).
+      db.saunas = db.saunas.map((x) => ({ ...UNKNOWN_INFO, ...x }));
+      return db;
     } catch {
       return emptyDb();
     }
@@ -214,8 +220,22 @@ export class LocalApi implements AtlasApi {
     const pubs = db.publications.filter((p) => p.sauna_id === s.id && p.status === 'published');
     const visible = db.reviews.filter((r) => r.sauna_id === s.id && r.status === 'published' && this.hasVisit(db, s.id));
     const rated = visible.filter((r) => r.is_rating_public).map(() => this.placeRating(db, s.id)).filter((x): x is number => x != null);
+    const info = db.info?.[s.id] ?? { hours: [], prices: [], menus: [] };
+    const rep = info.prices.find((p) => p.is_representative && (p.amount != null || p.min_amount != null)) ?? null;
+    const bath = bathPriceOf(rep);
     return {
+      ...UNKNOWN_INFO,
       ...s,
+      rep_price_name: rep?.name ?? null,
+      rep_price_amount: rep?.amount ?? null,
+      rep_price_min: rep?.min_amount ?? null,
+      rep_price_max: rep?.max_amount ?? null,
+      rep_price_unit: rep?.unit ?? null,
+      rep_price_usage_time: rep?.usage_time ?? null,
+      bath_price: bath,
+      price_band: priceBandOf(bath),
+      open_now: openAt(s.operating_status, s.closure_rules ?? [], info.hours),
+      is_24h: is24h(info.hours),
       public_plan_count: pubs.length,
       review_count: rated.length,
       avg_rating: rated.length ? Math.round((rated.reduce((a, r) => a + r, 0) / rated.length) * 10) / 10 : null,
@@ -230,10 +250,16 @@ export class LocalApi implements AtlasApi {
       return db.saunas
         .filter((s) => s.visibility === 'public')
         .filter((s) => !q.category || s.category === q.category)
+        .filter((s) => [...(q.features ?? []), ...(q.amenities ?? [])].every((k) => (s[k] ?? 'unknown') === 'yes'))
+        .filter((s) => !q.reservation || s.reservation_policy === 'required')
         .filter((s) => !text || s.normalized_name.includes(norm) || (s.address ?? '').toLowerCase().includes(text) || (s.parcel_address ?? '').toLowerCase().includes(text) || (s.region ?? '').includes(text))
         .map((s) => this.directoryRow(db, s))
+        .filter((s) => !q.priceBands?.length || (s.price_band != null && q.priceBands.includes(s.price_band)))
+        .filter((s) => (!q.openNow || s.open_now === true) && (!q.is24h || s.is_24h))
         .sort((a, b) =>
-          q.order === 'recent'
+          q.order === 'price_asc' || q.order === 'price_desc'
+            ? (a.bath_price == null ? 1 : 0) - (b.bath_price == null ? 1 : 0) || (q.order === 'price_asc' ? 1 : -1) * ((a.bath_price ?? 0) - (b.bath_price ?? 0)) || a.name.localeCompare(b.name, 'ko')
+            : q.order === 'recent'
             ? b.created_at.localeCompare(a.created_at)
             : q.order === 'rating'
               ? (b.avg_rating ?? -1) - (a.avg_rating ?? -1) || b.review_count - a.review_count || a.name.localeCompare(b.name, 'ko')
@@ -293,6 +319,7 @@ export class LocalApi implements AtlasApi {
       checkLocation(input.latitude, input.longitude);
       const hasLoc = input.latitude != null && input.longitude != null;
       const s: Sauna = {
+        ...UNKNOWN_INFO,
         id: uuid(),
         name: input.name.trim(),
         normalized_name: normalizeName(input.name),
@@ -322,6 +349,58 @@ export class LocalApi implements AtlasApi {
       };
       db.saunas.push(s);
       return s;
+    });
+  }
+
+  async getPlaceInfo(saunaId: string): Promise<PlaceInfo> {
+    return this.query((db) => db.info?.[saunaId] ?? { hours: [], prices: [], menus: [] });
+  }
+
+  /** 서버 admin_save_place_info와 같은 규칙(구역·키 단위 부분 업데이트, merge/replace, 대표 요금 1개). */
+  async adminSavePlaceInfo(saunaId: string, p: PlaceInfoPayload): Promise<SaveResult> {
+    return this.write((db) => {
+      const s = db.saunas.find((x) => x.id === saunaId);
+      if (!s) throw new ApiError('장소를 찾을 수 없습니다.', 'not_found');
+      const errors = validatePayload(p);
+      if (errors.length) throw new ApiError(errors[0], 'validation');
+      const info = (db.info ??= {})[saunaId] ?? { hours: [], prices: [], menus: [] };
+      if (p.basic) {
+        const { latitude, longitude, ...rest } = p.basic;
+        if ('latitude' in p.basic) {
+          checkLocation(latitude, longitude);
+          Object.assign(s, { latitude: latitude ?? null, longitude: longitude ?? null, location_status: latitude != null ? 'confirmed' : 'unverified', location_source: latitude != null ? (p.basic.location_source ?? 'map_pick') : null, location_verified_at: latitude != null ? now() : null });
+        }
+        for (const [k, v] of Object.entries(rest)) (s as unknown as Record<string, unknown>)[k] = typeof v === 'string' ? v.trim() || null : v ?? null;
+        if (p.basic.name) s.normalized_name = normalizeName(p.basic.name);
+        s.reservation_policy ??= 'unknown';
+        s.closure_rules ??= [];
+      }
+      if (p.status) for (const [k, v] of Object.entries(p.status)) if (v) s[k as StatusKey] = v;
+      let hours = 0;
+      if (p.hours) {
+        const scopes = new Set(p.hours.scopes);
+        const rows = p.hours.rows.filter((r) => scopes.has(r.scope));
+        info.hours = [...info.hours.filter((h) => !scopes.has(h.scope)), ...rows.map((r) => ({ ...r, id: uuid() }))];
+        hours = rows.length;
+      }
+      const res: SaveResult = { prices: { inserted: 0, updated: 0, deleted: 0 }, menus: { inserted: 0, updated: 0, deleted: 0 }, hours };
+      try {
+        if (p.prices) {
+          const r = mergePrices(info.prices, p.prices.items, p.prices.mode, uuid);
+          info.prices = r.list;
+          res.prices = { inserted: r.inserted, updated: r.updated, deleted: r.deleted };
+        }
+        if (p.menus) {
+          const r = mergeMenus(info.menus, p.menus.items, p.menus.mode, uuid);
+          info.menus = r.list;
+          res.menus = { inserted: r.inserted, updated: r.updated, deleted: r.deleted };
+        }
+      } catch (e) {
+        throw new ApiError((e as Error).message, 'validation');
+      }
+      db.info[saunaId] = info;
+      s.updated_at = now();
+      return res;
     });
   }
 

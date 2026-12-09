@@ -98,6 +98,9 @@ export function AppShell() {
                 <Shield className="size-4" strokeWidth={1.75} /> 신고 관리
               </NavLink>
             )}
+            <NavLink to="/admin/places" className={({ isActive }) => cn('flex h-9 items-center gap-3 rounded-md px-3 text-[13px]', isActive ? 'bg-pine-soft font-medium text-pine-deep' : 'text-mute hover:bg-ink/5 hover:text-ink')}>
+              <Shield className="size-4" strokeWidth={1.75} /> 장소 정보 관리
+            </NavLink>
           </div>)}
         </nav>
         <div className="border-t border-line px-5 py-3 text-[12px] text-mute">

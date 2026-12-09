@@ -20,6 +20,7 @@ import type {
   Category,
 } from '../types';
 import type { PlanData } from '../floorplan/types';
+import type { AmenityKey, FeatureKey, PlaceInfo, PlaceInfoPayload, PriceBand, SaveResult } from '../placeInfo';
 import type { DiscoverMetric, DiscoverReview, DiscoverSauna, DiscoverSaunaQuery, PublicReviewQuery, MyProfile, MyReview, Paged, PrivacySettings, ProfilePatch, ProfilePlace, ProfilePlan, ProfileReview, ProfileSearchRow, PublicProfile, PublicReview, ReviewInput, ReviewSort, SaunaOrder } from '../social';
 
 export interface SessionUser {
@@ -34,10 +35,23 @@ export interface MyData {
   plans: FloorPlan[];
 }
 
+export type SaunaListOrder = SaunaOrder | 'price_asc' | 'price_desc';
 export interface SaunaQuery {
-  order?: SaunaOrder | "recent";
+  order?: SaunaListOrder;
   query?: string;
+  /** 대표 유형(이전 호환용). 전국한탕 필터에서는 쓰지 않습니다. */
   category?: Category | null;
+  /** 핵심 시설 속성: 모두 '있음'인 장소(AND) */
+  features?: FeatureKey[];
+  /** 편의시설: 모두 '있음'인 장소(AND) */
+  amenities?: AmenityKey[];
+  /** 기본 목욕료 가격대(OR). 1인 대표 요금이 확인된 장소만 */
+  priceBands?: PriceBand[];
+  /** 등록된 운영시간상 현재 영업 중(판단 불가는 제외) */
+  openNow?: boolean;
+  is24h?: boolean;
+  /** 예약제(예약 필수) */
+  reservation?: boolean;
   limit?: number;
 }
 
@@ -85,6 +99,10 @@ export interface AtlasApi {
   findSaunaCandidates(name: string, lat?: number | null, lng?: number | null, externalId?: string | null, address?: CandidateAddress): Promise<SaunaCandidate[]>;
   createSauna(input: SaunaInput): Promise<Sauna>;
   updateSauna(id: string, patch: Partial<SaunaInput> & { operating_status?: Sauna['operating_status'] }): Promise<void>;
+  /** 공개 장소의 운영시간·요금·메뉴 */
+  getPlaceInfo(saunaId: string): Promise<PlaceInfo>;
+  /** 관리자 전용: 기본 정보·시설·운영시간·요금·메뉴 일괄 저장(서버가 관리자 여부와 값을 다시 검사) */
+  adminSavePlaceInfo(saunaId: string, payload: PlaceInfoPayload): Promise<SaveResult>;
 
   // public plans
   listPublications(saunaId: string, sort: PublicationSort): Promise<Publication[]>;

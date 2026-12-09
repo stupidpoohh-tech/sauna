@@ -26,7 +26,7 @@ export function AdminReportsPage() {
   return (
     <div className="mx-auto max-w-4xl px-5 pb-12 lg:px-8">
       <PageHeader eyebrow="Admin" title="신고·수정 제안 관리" className="px-0 lg:px-0" />
-      <Link to="/admin/illustrations" className="mb-4 inline-block text-pine underline">외관 아카이브 관리 →</Link>
+      <p className="mb-4 flex gap-4"><Link to="/admin/places" className="text-pine underline">장소 정보 관리 →</Link><Link to="/admin/illustrations" className="text-pine underline">외관 아카이브 관리 →</Link></p>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented size="sm" value={tab} onChange={setTab} options={[{ value: 'reports', label: '신고' }, { value: 'suggestions', label: '정보 수정 제안' }]} />
         {tab === 'reports' && <Segmented size="sm" value={status} onChange={setStatus} options={[{ value: 'open', label: '대기' }, { value: 'all', label: '전체' }]} />}

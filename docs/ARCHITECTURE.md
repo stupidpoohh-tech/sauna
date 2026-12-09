@@ -76,7 +76,9 @@
 | `discover_metrics()` | 지금 운영 가능한 인기 기준 |
 | `public_reviews(sauna, region, category, sort, text_only, limit, offset)` | 전체 공개 평가 목록(`sauna_reviews`가 감싸 씀) |
 
-소셜 기능의 상세 규칙은 [SOCIAL.md](SOCIAL.md), 탕방은 [DISCOVERY.md](DISCOVERY.md)를 봅니다.
+소셜 기능의 상세 규칙은 [SOCIAL.md](SOCIAL.md), 탕방은 [DISCOVERY.md](DISCOVERY.md), 장소 정보·복수 조건 필터·관리자 JSON은 [PLACE_INFO.md](PLACE_INFO.md)를 봅니다.
+| `admin_save_place_info(sauna, payload)` | 관리자: 장소 정보(기본·시설 상태·운영시간·요금·먹거리) 부분 저장. 목록은 병합/교체, 한 트랜잭션 |
+| `sauna_open_at(sauna, at)` | Asia/Seoul 기준 영업 여부(true/false/null) |
 | `resolve_suggestion(id, accept)` | 관리자: 수정 제안 반영·반려 |
 | `delete_my_account()` | 본인 계정과 모든 개인 기록 삭제(연쇄 삭제) |
 

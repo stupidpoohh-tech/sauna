@@ -1,4 +1,5 @@
 import type { PlanData } from './floorplan/types';
+import type { PlaceDirectoryExtras, PlaceInfoColumns } from './placeInfo';
 
 export const CATEGORIES = [
   'bathhouse',
@@ -31,7 +32,8 @@ export const OPERATING_LABEL: Record<OperatingStatus, string> = {
   unknown: '확인 필요',
 };
 
-export interface Sauna {
+/** 공통 장소. category는 대표 유형(공용 에셋·대표 성격 표시용)이며 검색 필터는 PlaceInfoColumns의 상태를 씁니다. */
+export interface Sauna extends PlaceInfoColumns {
   id: string;
   name: string;
   normalized_name: string;
@@ -65,7 +67,7 @@ export interface Sauna {
 
 export type LocationSource = 'address_api' | 'map_pick' | 'legacy';
 
-export interface SaunaDirectoryRow extends Sauna {
+export interface SaunaDirectoryRow extends Sauna, PlaceDirectoryExtras {
   public_plan_count: number;
   review_count: number;
   avg_rating: number | null;

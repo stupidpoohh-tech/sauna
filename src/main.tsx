@@ -29,6 +29,7 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { MyHomePage } from '@/pages/MyHomePage';
 import { EditorNewPage } from '@/pages/EditorNewPage';
 import { AdminIllustrations } from '@/pages/AdminIllustrations';
+import { AdminPlacePage, AdminPlacesPage } from '@/pages/AdminPlacePage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { NotFoundPage, SetupRequiredPage } from '@/pages/MiscPages';
 
@@ -126,6 +127,8 @@ const router = createBrowserRouter([
           { path: '/saunas/new', element: auth(<NewSaunaPage />) },
           { path: '/admin/illustrations', element: auth(<AdminIllustrations />) },
           { path: '/admin/reports', element: auth(<AdminReportsPage />) },
+          { path: '/admin/places', element: auth(<AdminPlacesPage />) },
+          { path: '/admin/places/:saunaId', element: auth(<AdminPlacePage />) },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

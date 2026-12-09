@@ -5,12 +5,16 @@ import type { FloorPlan, Publication, Report, Sauna, SaunaDirectoryRow, Suggesti
 import { DEFAULT_PRIVACY, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
+import type { HoursRow, MenuRow, PlaceInfoPayload, PriceRow, SaveResult } from '../placeInfo';
+
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
   if (!e) return new ApiError('알 수 없는 오류가 발생했습니다.');
   const msg = e.message ?? '';
   const code = (e as PostgrestError).code ?? '';
   if (/fetch|network|Failed to fetch|NetworkError/i.test(msg)) return new ApiError('네트워크에 연결할 수 없습니다.', 'network');
   if (code === 'PGRST301' || /JWT|jwt expired|not authenticated/i.test(msg)) return new ApiError('로그인이 만료되었습니다. 다시 로그인해 주세요.', 'auth');
+  // 장소 정보 RPC·트리거는 한국어 안내문을 그대로 돌려줍니다.
+  if ((code === '42501' || code === '22023' || code === 'P0002') && /[가-힣]/.test(msg)) return new ApiError(msg, code === '42501' ? 'forbidden' : code === 'P0002' ? 'not_found' : 'validation');
   if (code === '42501' || /permission denied|row-level security/i.test(msg)) return new ApiError('이 작업을 수행할 권한이 없습니다.', 'forbidden');
   if (/completed visit required/.test(msg)) return new ApiError('방문 완료 기록이 있는 목욕탕만 평가할 수 있습니다. 먼저 한탕 완료를 기록해 주세요.', 'validation');
   if (/profiles_username_key/.test(msg)) return new ApiError('이미 사용 중인 아이디입니다.', 'conflict');
@@ -149,6 +153,12 @@ export class SupabaseApi implements AtlasApi {
   async listSaunas(q: Parameters<AtlasApi['listSaunas']>[0]) {
     let req = this.sb.from('sauna_directory').select('*').eq('visibility', 'public');
     if (q.category) req = req.eq('category', q.category);
+    // 시설·편의는 '있음'만(AND), 가격대는 OR(같은 뷰의 price_band), 영업 조건은 서버 계산 열
+    for (const k of [...(q.features ?? []), ...(q.amenities ?? [])]) req = req.eq(k, 'yes');
+    if (q.priceBands?.length) req = req.in('price_band', q.priceBands);
+    if (q.openNow) req = req.eq('open_now', true);
+    if (q.is24h) req = req.eq('is_24h', true);
+    if (q.reservation) req = req.eq('reservation_policy', 'required');
     const text = q.query?.trim();
     if (text) {
       const norm = text.toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
@@ -156,6 +166,7 @@ export class SupabaseApi implements AtlasApi {
       req = req.or(`normalized_name.ilike.*${norm || safe}*,address.ilike.*${safe}*,parcel_address.ilike.*${safe}*,region.ilike.*${safe}*`);
     }
     if (q.order === 'recent') req = req.order('created_at', { ascending: false });
+    else if (q.order === 'price_asc' || q.order === 'price_desc') req = req.order('bath_price', { ascending: q.order === 'price_asc', nullsFirst: false });
     else if (q.order === 'rating') req = req.order('avg_rating', { ascending: false, nullsFirst: false }).order('review_count', { ascending: false });
     else if (q.order === 'reviews') req = req.order('review_count', { ascending: false }).order('public_review_count', { ascending: false });
     return must(await req.order('name').limit(q.limit ?? 500)) as SaunaDirectoryRow[];
@@ -192,6 +203,24 @@ export class SupabaseApi implements AtlasApi {
   async updateSauna(id: string, patch: Parameters<AtlasApi['updateSauna']>[1]) {
     const rows = must(await this.sb.from('saunas').update(patch).eq('id', id).select('id'));
     if (!rows.length) throw new ApiError('이 사우나 정보를 직접 수정할 권한이 없습니다. 수정 제안을 이용해 주세요.', 'forbidden');
+  }
+
+  async getPlaceInfo(saunaId: string) {
+    const [hours, prices, menus] = await Promise.all([
+      this.sb.from('sauna_hours').select('id, scope, weekday, seq, status, opens_at, closes_at, last_admission, notes').eq('sauna_id', saunaId).order('scope').order('weekday').order('seq'),
+      this.sb.from('sauna_prices').select('id, name, amount, min_amount, max_amount, unit, condition, usage_time, is_representative, notes, verified_at, sort_order').eq('sauna_id', saunaId).order('sort_order'),
+      this.sb.from('sauna_menus').select('id, category, name, amount, min_amount, max_amount, unit_label, vendor_type, sale_hours, availability, notes, verified_at, sort_order').eq('sauna_id', saunaId).order('sort_order'),
+    ]);
+    const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
+    return {
+      hours: (must(hours) as HoursRow[]).map((h) => ({ ...h, opens_at: hhmm(h.opens_at), closes_at: hhmm(h.closes_at), last_admission: hhmm(h.last_admission) })),
+      prices: must(prices) as PriceRow[],
+      menus: must(menus) as MenuRow[],
+    };
+  }
+
+  async adminSavePlaceInfo(saunaId: string, payload: PlaceInfoPayload) {
+    return must(await this.sb.rpc('admin_save_place_info', { p_sauna: saunaId, p_payload: payload })) as SaveResult;
   }
 
   // ── publications ────────────────────────────────────────────────────────

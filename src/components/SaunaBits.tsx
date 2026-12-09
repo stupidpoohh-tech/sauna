@@ -8,6 +8,7 @@ import { useMyMutation } from '@/hooks/useAtlas';
 import { Button } from '@/components/ui';
 import { toast } from '@/stores/toast';
 import { cn } from '@/lib/cn';
+import { FEATURES, type FeatureKey } from '@/lib/placeInfo';
 
 export function categoryLabel(c: Category | null | undefined): string {
   return c ? CATEGORY_LABEL[c] : '유형 미지정';
@@ -59,3 +60,19 @@ export function WishlistButton({ saunaId, size = 'md', className }: { saunaId: s
     </Button>
   );
 }
+
+/** 확인된(있음) 핵심 속성만 작은 태그로 */
+export function FeatureTags({ s, className }: { s: Partial<Record<FeatureKey, string>>; className?: string }) {
+  const on = FEATURES.filter(([k]) => s[k] === 'yes');
+  if (!on.length) return null;
+  return (
+    <span className={cn('feature-tags', className)} data-testid="feature-tags">
+      {on.map(([k, label]) => (
+        <span key={k} className="feature-tag">
+          {label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
