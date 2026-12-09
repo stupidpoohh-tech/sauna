@@ -3,7 +3,7 @@ import { config } from '../config';
 import { normalizePlan } from '../floorplan/migrate';
 import type { FloorPlan, Publication, Report, Sauna, SaunaDirectoryRow, Suggestion, UserPlace, Visit, Wishlist } from '../types';
 import { DEFAULT_PRIVACY, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
-import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
+import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SaunaImpact, type SessionUser } from './types';
 
 import type { AnalyticsEventInput, AnalyticsReport, FeedbackCategory, FeedbackRow, FeedbackStatus } from '../analytics/types';
 import { compareFloors, type RecentSharedPlan, type SharedPlan, type SharedPlanRevision, type UploadSharedResult } from '../sharedPlans';
@@ -172,7 +172,8 @@ export class SupabaseApi implements AtlasApi {
 
   // ── directory ───────────────────────────────────────────────────────────
   async listSaunas(q: Parameters<AtlasApi['listSaunas']>[0]) {
-    let req = this.sb.from('sauna_directory').select('*').eq('visibility', 'public');
+    let req = this.sb.from('sauna_directory').select('*');
+    if (!q.includeHidden) req = req.eq('visibility', 'public');
     if (q.category) req = req.eq('category', q.category);
     // 시설·편의는 '있음'만(AND), 가격대는 OR(같은 뷰의 price_band), 영업 조건은 서버 계산 열
     for (const k of [...(q.features ?? []), ...(q.amenities ?? [])]) req = req.eq(k, 'yes');
@@ -564,6 +565,17 @@ export class SupabaseApi implements AtlasApi {
   async resolveSuggestion(id: string, accept: boolean) {
     must(await this.sb.rpc('resolve_suggestion', { p_suggestion_id: id, p_accept: accept }));
   }
+  // ── 관리자: 장소 숨기기·삭제 ─────────────────────────────────────────────
+  async adminSaunaImpact(saunaId: string) {
+    return must(await this.sb.rpc('admin_sauna_impact', { p_sauna_id: saunaId })) as SaunaImpact;
+  }
+  async adminSetSaunaVisibility(saunaId: string, visibility: 'public' | 'hidden') {
+    must(await this.sb.rpc('admin_set_sauna_visibility', { p_sauna_id: saunaId, p_visibility: visibility }));
+  }
+  async adminDeleteSauna(saunaId: string, confirmName: string) {
+    return must(await this.sb.rpc('admin_delete_sauna', { p_sauna_id: saunaId, p_confirm_name: confirmName })) as SaunaImpact;
+  }
+
   // ── 사용 분석·개발자에게 하고 싶은 말 ────────────────────────────────────
   async trackEvents(batch: AnalyticsEventInput[], opts: { keepalive: boolean }) {
     const send = (token: string | null) =>

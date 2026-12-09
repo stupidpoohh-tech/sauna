@@ -10,10 +10,10 @@
  *  - JSON은 검증 → 대상 확인 → 변경 전후 비교 → 확인 → 저장 순서이며, 목록은 기본 병합입니다.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Plus, Trash2 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { Copy, EyeOff, Plus, Trash2 } from 'lucide-react';
+import { api, type SaunaImpact } from '@/lib/api';
 import { useAuth } from '@/stores/auth';
 import { toast } from '@/stores/toast';
 import { OPERATING_LABEL, type Sauna, type SaunaDirectoryRow } from '@/lib/types';
@@ -67,6 +67,7 @@ const TABS = [
   ['menus', '먹거리'],
   ['json', 'JSON 입력'],
   ['history', '변경 이력'],
+  ['manage', '숨김·삭제'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 /** 로그인 사용자에게 보이는 탭(JSON 일괄 입력·변경 이력은 관리자 전용) */
@@ -82,7 +83,7 @@ export function AdminPlacesPage() {
   const admin = useAdmin();
   const [text, setText] = useState('');
   const q = useDebounced(text.trim(), 250);
-  const list = useQuery({ queryKey: ['saunas', 'admin-places', q], queryFn: () => api.listSaunas({ query: q, order: 'recent', limit: 100 }), enabled: !!admin.data });
+  const list = useQuery({ queryKey: ['saunas', 'admin-places', q], queryFn: () => api.listSaunas({ query: q, order: 'recent', limit: 100, includeHidden: true }), enabled: !!admin.data });
   if (admin.isLoading) return <LoadingBlock />;
   if (!admin.data) return <EmptyState title="관리자 계정으로 로그인해 주세요." />;
   return (
@@ -98,7 +99,7 @@ export function AdminPlacesPage() {
           {(list.data ?? []).map((s) => (
             <li key={s.id}>
               <Link to={`/admin/places/${s.id}`}>
-                <b>{s.name}</b>
+                <b>{s.name}{s.visibility === 'hidden' && <span className="admin-place-hidden" data-testid="admin-place-hidden">숨김</span>}</b>
                 <span>{saunaRegion(s)}</span>
                 <span className="admin-place-fill">{fillSummary(s)}</span>
               </Link>
@@ -151,6 +152,7 @@ function PlaceInfoEditor({ admin }: { admin: boolean }) {
           </Link>
         }
       />
+      {admin && s.visibility === 'hidden' && <Notice tone="warn" className="mb-3">숨긴 장소입니다. 목록·지도·검색·상세에서 보이지 않습니다. ‘숨김·삭제’ 탭에서 다시 공개할 수 있습니다.</Notice>}
       {admin ? (
         <p className="admin-place-id num">
           장소 ID {s.id} · {s.address ?? '주소 미등록'}
@@ -178,6 +180,7 @@ function PlaceInfoEditor({ admin }: { admin: boolean }) {
         {tab === 'menus' && <MenusForm key={info.dataUpdatedAt} s={s} info={info.data} />}
         {tab === 'json' && admin && <JsonForm s={s} info={info.data} />}
         {tab === 'history' && admin && <HistoryPanel s={s} />}
+        {tab === 'manage' && admin && <ManagePanel key={s.updated_at + s.visibility} s={s} />}
       </div>
     </div>
   );
@@ -194,6 +197,129 @@ const useInvalidatePlace = (saunaId: string) => {
       qc.invalidateQueries({ queryKey: ['discover'] }),
     ]);
 };
+
+// ── 숨김·삭제(관리자) ─────────────────────────────────────────────────────
+const IMPACT_GONE: [keyof SaunaImpact, string][] = [
+  ['reviews', '평점·한줄평'],
+  ['shared_plans', '공동 도면'],
+  ['shared_revisions', '공동 도면 변경 기록'],
+  ['publications', '예전 공개 평면도'],
+  ['info_revisions', '장소 정보 변경 기록'],
+  ['suggestions', '정보 수정 제안'],
+];
+const IMPACT_KEPT: [keyof SaunaImpact, string][] = [
+  ['users', '이 장소를 담은 사용자'],
+  ['visits', '방문 기록'],
+  ['wishlists', '한탕 계획'],
+  ['floor_plans', '개인 평면도'],
+];
+
+function ManagePanel({ s }: { s: SaunaDirectoryRow }) {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const invalidate = useInvalidatePlace(s.id);
+  const impact = useQuery({ queryKey: ['saunaImpact', s.id], queryFn: () => api.adminSaunaImpact(s.id) });
+  const [busy, setBusy] = useState(false);
+  const [hideOpen, setHideOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirm, setConfirm] = useState('');
+  const hidden = s.visibility === 'hidden';
+
+  const setVisibility = async (v: 'public' | 'hidden') => {
+    setBusy(true);
+    try {
+      await api.adminSetSaunaVisibility(s.id, v);
+      await invalidate();
+      toast.show(v === 'hidden' ? '장소를 숨겼습니다. 언제든 다시 공개할 수 있습니다.' : '장소를 다시 공개했습니다.');
+      setHideOpen(false);
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try {
+      await api.adminDeleteSauna(s.id, confirm);
+      qc.removeQueries({ queryKey: ['sauna', s.id] });
+      await qc.invalidateQueries({ queryKey: ['saunas'] });
+      await qc.invalidateQueries({ queryKey: ['my'] });
+      toast.show(`‘${s.name}’을(를) 완전히 삭제했습니다.`);
+      navigate('/admin/places', { replace: true });
+    } catch (e) {
+      toast.error(e);
+      setBusy(false);
+    }
+  };
+  const count = (k: keyof SaunaImpact) => impact.data?.[k] ?? 0;
+
+  return (
+    <div className="space-y-8" data-testid="admin-manage">
+      <section>
+        <h2 className="text-[15px] font-semibold">{hidden ? '다시 공개' : '숨기기'}</h2>
+        <p className="mt-1 mb-3 text-[13px] text-mute">
+          {hidden
+            ? '다시 공개하면 목록·지도·검색·상세에 바로 보입니다.'
+            : '목록·지도·검색·상세에서 사라지고 데이터는 그대로 남습니다. 중복 등록·폐업처럼 되돌릴 가능성이 있으면 숨기기를 권합니다.'}
+        </p>
+        {hidden ? (
+          <Button onClick={() => setVisibility('public')} loading={busy} data-testid="admin-unhide">다시 공개</Button>
+        ) : (
+          <Button onClick={() => setHideOpen(true)} data-testid="admin-hide"><EyeOff className="size-4" /> 장소 숨기기</Button>
+        )}
+      </section>
+
+      <section className="rounded-md border border-danger/40 p-4">
+        <h2 className="text-[15px] font-semibold text-danger">완전 삭제</h2>
+        <p className="mt-1 text-[13px] text-mute">되돌릴 수 없습니다. 삭제 전 백업이 필요하면 SQL Editor에서 먼저 내보내 주세요.</p>
+        {impact.isLoading ? <LoadingBlock /> : impact.error ? <ErrorState error={impact.error} onRetry={() => impact.refetch()} /> : (
+          <div className="mt-3 grid gap-4 text-[13px] sm:grid-cols-2" data-testid="admin-impact">
+            <div>
+              <h3 className="mb-1 font-medium">함께 지워지는 것</h3>
+              <ul className="space-y-0.5">{IMPACT_GONE.map(([k, l]) => <li key={k} className="flex justify-between"><span>{l}</span><span className="num">{count(k)}건</span></li>)}</ul>
+            </div>
+            <div>
+              <h3 className="mb-1 font-medium">남는 것(장소 연결만 끊김)</h3>
+              <ul className="space-y-0.5">{IMPACT_KEPT.map(([k, l]) => <li key={k} className="flex justify-between"><span>{l}</span><span className="num">{count(k)}{k === 'users' ? '명' : '건'}</span></li>)}</ul>
+              <p className="mt-1 text-[12px] text-mute">사용자 기록에는 장소 이름이 그대로 남습니다.</p>
+            </div>
+          </div>
+        )}
+        <Button variant="danger" className="mt-4" onClick={() => setDeleteOpen(true)} disabled={!impact.data} data-testid="admin-delete">
+          <Trash2 className="size-4" /> 완전 삭제
+        </Button>
+      </section>
+
+      <ConfirmDialog
+        open={hideOpen}
+        onClose={() => setHideOpen(false)}
+        title={`‘${s.name}’을(를) 숨길까요?`}
+        body="목록·지도·검색·상세에서 사라집니다. 이 장소를 담은 사용자 기록에는 장소 이름이 남습니다. 언제든 다시 공개할 수 있습니다."
+        confirmLabel="숨기기"
+        loading={busy}
+        onConfirm={() => setVisibility('hidden')}
+      />
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => (setDeleteOpen(false), setConfirm(''))}
+        title={`‘${s.name}’을(를) 완전히 삭제할까요?`}
+        body={
+          <div className="space-y-3">
+            <p>평점·한줄평 {count('reviews')}건, 공동 도면 {count('shared_plans')}건 등 이 장소의 공개 자료가 함께 지워지며 되돌릴 수 없습니다.</p>
+            <Field label="확인을 위해 장소 이름을 그대로 입력하세요" htmlFor="del-sauna-name" hint={s.name}>
+              <Input id="del-sauna-name" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" data-testid="admin-delete-confirm" />
+            </Field>
+          </div>
+        }
+        confirmLabel="영구 삭제"
+        danger
+        loading={busy}
+        onConfirm={() => confirm.trim() === s.name.trim() && remove()}
+      />
+    </div>
+  );
+}
 
 // ── 변경 이력(관리자) ─────────────────────────────────────────────────────
 function HistoryPanel({ s }: { s: SaunaDirectoryRow }) {

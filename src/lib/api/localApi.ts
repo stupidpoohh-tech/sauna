@@ -28,7 +28,7 @@ import { UNKNOWN_INFO, bathPriceOf, is24h, mergeMenus, mergePrices, openAt, pric
 import { computeReport, type StoredEvent } from '../analytics/report';
 import { ROUTE_LABEL } from '../analytics/route';
 import { EVENT_NAMES, type AnalyticsEventInput, type FeedbackCategory, type FeedbackRow, type FeedbackStatus } from '../analytics/types';
-import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
+import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SaunaImpact, type SessionUser } from './types';
 import { compareFloors, type SharedPlan, type SharedPlanRevision, type UploadSharedResult } from '../sharedPlans';
 import type { PlanData } from '../floorplan/types';
 
@@ -288,7 +288,7 @@ export class LocalApi implements AtlasApi {
       const text = q.query?.trim().toLowerCase();
       const norm = normalizeName(text);
       return db.saunas
-        .filter((s) => s.visibility === 'public')
+        .filter((s) => q.includeHidden || s.visibility === 'public')
         .filter((s) => !q.category || s.category === q.category)
         .filter((s) => [...(q.features ?? []), ...(q.amenities ?? [])].every((k) => (s[k] ?? 'unknown') === 'yes'))
         .filter((s) => !q.reservation || s.reservation_policy === 'required')
@@ -1467,6 +1467,67 @@ export class LocalApi implements AtlasApi {
         }
       }
       s.status = accept ? 'accepted' : 'rejected';
+    });
+  }
+
+  // ── 관리자: 장소 숨기기·삭제(서버 admin_* 함수와 같은 규칙) ───────────────
+  private impactOf(db: Db, id: string): SaunaImpact {
+    const n = <T,>(xs: T[] | undefined, f: (x: T) => boolean) => (xs ?? []).filter(f).length;
+    const sharedIds = new Set((db.sharedPlans ?? []).filter((p) => p.sauna_id === id).map((p) => p.id));
+    return {
+      reviews: n(db.reviews, (r) => r.sauna_id === id),
+      publications: n(db.publications, (p) => p.sauna_id === id),
+      shared_plans: sharedIds.size,
+      shared_revisions: n(db.sharedRevisions, (r) => sharedIds.has(r.plan_id)),
+      info_revisions: n(db.revisions, (r) => r.sauna_id === id),
+      suggestions: n(db.suggestions, (x) => x.sauna_id === id),
+      users: db.places.some((p) => p.sauna_id === id) ? 1 : 0,
+      visits: n(db.visits, (v) => v.sauna_id === id),
+      wishlists: n(db.wishlists, (w) => w.sauna_id === id),
+      floor_plans: n(db.plans, (p) => p.sauna_id === id),
+      moved_from: n(db.saunas, (x) => x.moved_to_sauna_id === id),
+    };
+  }
+  private preserveNames(db: Db, s: Sauna) {
+    for (const p of db.places)
+      if (p.sauna_id === s.id && !p.custom_name) Object.assign(p, { custom_name: s.name.slice(0, 80), custom_category: p.custom_category ?? s.category, custom_region: p.custom_region ?? s.region?.slice(0, 40) ?? null });
+  }
+  private saunaOr404(db: Db, id: string) {
+    const s = db.saunas.find((x) => x.id === id);
+    if (!s) throw new ApiError('장소를 찾을 수 없습니다.', 'not_found');
+    return s;
+  }
+  async adminSaunaImpact(saunaId: string) {
+    return this.query((db) => (this.saunaOr404(db, saunaId), this.impactOf(db, saunaId)));
+  }
+  async adminSetSaunaVisibility(saunaId: string, visibility: 'public' | 'hidden') {
+    await this.write((db) => {
+      const s = this.saunaOr404(db, saunaId);
+      if (visibility === 'hidden') this.preserveNames(db, s);
+      s.visibility = visibility;
+    });
+  }
+  async adminDeleteSauna(saunaId: string, confirmName: string) {
+    return this.write((db) => {
+      const s = this.saunaOr404(db, saunaId);
+      if (confirmName.trim() !== s.name.trim()) throw new ApiError('확인용 장소 이름이 맞지 않습니다.', 'validation');
+      const impact = this.impactOf(db, saunaId);
+      this.preserveNames(db, s);
+      const sharedIds = new Set((db.sharedPlans ?? []).filter((p) => p.sauna_id === saunaId).map((p) => p.id));
+      const pubIds = new Set(db.publications.filter((p) => p.sauna_id === saunaId).map((p) => p.id));
+      db.reviews = db.reviews.filter((r) => r.sauna_id !== saunaId);
+      db.publications = db.publications.filter((p) => p.sauna_id !== saunaId);
+      db.likes = db.likes.filter((l) => !pubIds.has(l.publication_id));
+      db.suggestions = db.suggestions.filter((x) => x.sauna_id !== saunaId);
+      if (db.sharedPlans) db.sharedPlans = db.sharedPlans.filter((p) => p.sauna_id !== saunaId);
+      if (db.sharedRevisions) db.sharedRevisions = db.sharedRevisions.filter((r) => !sharedIds.has(r.plan_id));
+      if (db.revisions) db.revisions = db.revisions.filter((r) => r.sauna_id !== saunaId);
+      if (db.info) delete db.info[saunaId];
+      for (const p of db.places) if (p.sauna_id === saunaId) p.sauna_id = null;
+      for (const x of [...db.visits, ...db.wishlists, ...db.plans]) if (x.sauna_id === saunaId) x.sauna_id = null;
+      for (const x of db.saunas) if (x.moved_to_sauna_id === saunaId) x.moved_to_sauna_id = null;
+      db.saunas = db.saunas.filter((x) => x.id !== saunaId);
+      return impact;
     });
   }
 

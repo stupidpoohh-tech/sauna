@@ -102,7 +102,7 @@ public/            PWA manifest·서비스 워커·아이콘, Cloudflare `_redir
 - iOS Safari·Android Chrome 실기기 터치(핀치 줌, 팔레트 세로 드래그). E2E는 데스크톱 Chromium의 마우스 포인터 이벤트로 검증했습니다.
 
 - **두 사용자 간 상호작용 화면**: 로컬 모드는 사용자가 1명이라 다른 사람의 한줄평·프로필 신고 버튼, 남의 공개 프로필에서 ‘나도 한탕’, 관리자 숨김 처리 화면은 브라우저에서 눌러 보지 못했습니다. 서버 규칙(신고·숨김·이력·평점 수정 불가)은 DB 테스트로만 확인했습니다.
-- **운영 DB 적용**: `20261210000000_social_archive.sql`, `20261211000000_discovery.sql`, `20261212000000_place_info.sql`, `20261213000000_place_info_edits.sql`, `20261214000000_privacy_defaults_rating_stats.sql`, `20261215000000_shared_floor_plans.sql`, `20261216000000_analytics_feedback.sql`은 테스트용 PostgreSQL에만 적용했습니다. 운영 Supabase에는 적용하지 않았고 운영 데이터에 아무것도 넣지 않았습니다.
+- **운영 DB 적용**: `20261210000000_social_archive.sql`, `20261211000000_discovery.sql`, `20261212000000_place_info.sql`, `20261213000000_place_info_edits.sql`, `20261214000000_privacy_defaults_rating_stats.sql`, `20261215000000_shared_floor_plans.sql`, `20261216000000_analytics_feedback.sql`, `20261217000000_admin_sauna_remove.sql`은 테스트용 PostgreSQL에만 적용했습니다. 운영 Supabase에는 적용하지 않았고 운영 데이터에 아무것도 넣지 않았습니다.
 
 - **탕방 방문 기반 섹션의 실제 표시**: 로컬 모드는 사용자 1명이라 최소 5명 조건을 넘는 화면(요즘 뜨는 탕·다시 찾는 탕·공개 평균 추천)은 브라우저로 보지 못했습니다. 집계 규칙은 DB 테스트(사용자 7명)로만 확인했습니다.
 
@@ -112,7 +112,7 @@ public/            PWA manifest·서비스 워커·아이콘, Cloudflare `_redir
 
 [docs/SETUP.md](docs/SETUP.md)에 대시보드 기준 절차를 적었습니다.
 
-1. Supabase 프로젝트 생성, 마이그레이션 실행(`supabase/migrations`의 파일을 이름 순서대로, 이번 변경은 `20261212000000_place_info.sql`, `20261213000000_place_info_edits.sql`, `20261214000000_privacy_defaults_rating_stats.sql`, `20261215000000_shared_floor_plans.sql`, `20261216000000_analytics_feedback.sql`), Auth URL 설정, 이메일 확인 정책
+1. Supabase 프로젝트 생성, 마이그레이션 실행(`supabase/migrations`의 파일을 이름 순서대로, 이번 변경은 `20261212000000_place_info.sql`, `20261213000000_place_info_edits.sql`, `20261214000000_privacy_defaults_rating_stats.sql`, `20261215000000_shared_floor_plans.sql`, `20261216000000_analytics_feedback.sql`, `20261217000000_admin_sauna_remove.sql`), Auth URL 설정, 이메일 확인 정책
 2. 관리자 지정: SQL Editor에서 `insert into public.app_admins (user_id) values ('<사용자 UUID>');` (화면에서 스스로 관리자가 될 수 없습니다)
 3. 도로명주소 개발자센터에서 검색 API·좌표제공 API 승인키 발급(각각)
 4. Cloudflare Pages 프로젝트 연결, 환경 변수(`VITE_*`)와 Secret(`JUSO_SEARCH_KEY`, `JUSO_COORD_KEY`)

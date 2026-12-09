@@ -55,6 +55,8 @@ export interface SaunaQuery {
   /** 예약제(예약 필수) */
   reservation?: boolean;
   limit?: number;
+  /** 관리자 목록: 숨긴 장소도 포함(권한은 서버 RLS가 정함) */
+  includeHidden?: boolean;
 }
 
 /** 중복 확인용 주소(도로명·지번) */
@@ -187,6 +189,13 @@ export interface AtlasApi {
   adminReportTarget(type: 'profile' | 'review', id: string): Promise<Record<string, unknown> | null>;
   resolveSuggestion(id: string, accept: boolean): Promise<void>;
 
+  // 관리자: 장소 숨기기·다시 공개·완전 삭제
+  /** 삭제하면 함께 지워지는 것과 남는 것의 건수 */
+  adminSaunaImpact(saunaId: string): Promise<SaunaImpact>;
+  adminSetSaunaVisibility(saunaId: string, visibility: 'public' | 'hidden'): Promise<void>;
+  /** 되돌릴 수 없음. confirmName은 장소 이름과 같아야 합니다. */
+  adminDeleteSauna(saunaId: string, confirmName: string): Promise<SaunaImpact>;
+
   // 사용 분석·개발자에게 하고 싶은 말
   /** 분석 이벤트 묶음 전송. 실패해도 호출한 쪽에 영향을 주지 않도록 수집기가 오류를 삼킵니다. */
   trackEvents(batch: AnalyticsEventInput[], opts: { keepalive: boolean }): Promise<void>;
@@ -197,6 +206,22 @@ export interface AtlasApi {
   /** 관리자: 받은 글 목록(최신순) */
   listFeedback(status: FeedbackStatus | null): Promise<FeedbackRow[]>;
   setFeedbackStatus(id: string, status: FeedbackStatus): Promise<void>;
+}
+
+export interface SaunaImpact {
+  /** 함께 지워짐 */
+  reviews: number;
+  publications: number;
+  shared_plans: number;
+  shared_revisions: number;
+  info_revisions: number;
+  suggestions: number;
+  /** 남고 장소 연결만 끊김 */
+  users: number;
+  visits: number;
+  wishlists: number;
+  floor_plans: number;
+  moved_from: number;
 }
 
 export class ApiError extends Error {

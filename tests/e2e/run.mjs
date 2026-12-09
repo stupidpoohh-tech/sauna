@@ -1394,6 +1394,56 @@ await scenario('주요 화면 반응형 레이아웃', async () => {
   }
 });
 
+// ── 관리자 장소 숨기기·다시 공개·완전 삭제 ─────────────────────────────────
+await scenario('관리자 장소 숨기기·다시 공개·완전 삭제 — 개인 기록에 이름 보존', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go('/');
+  const ids = await page.evaluate((k) => {
+    const x = JSON.parse(localStorage.getItem(k));
+    const base = x.saunas.find((s) => s.visibility === 'public');
+    const sid = crypto.randomUUID();
+    const pid = crypto.randomUUID();
+    x.saunas.push({ ...base, id: sid, name: '삭제테스트탕', normalized_name: '삭제테스트탕', external_place_id: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+    x.places.push({ ...x.places[0], id: pid, sauna_id: sid, custom_name: null, custom_category: null, custom_region: null, hidden_from_profile: false });
+    localStorage.setItem(k, JSON.stringify(x));
+    return { sid, pid };
+  }, DB_KEY);
+  await go(`/admin/places/${ids.sid}?tab=manage`);
+  await page.waitForSelector('[data-testid="admin-impact"]');
+  await page.click('[data-testid="admin-hide"]');
+  await page.getByRole('dialog').getByRole('button', { name: '숨기기' }).click();
+  await page.waitForSelector('[data-testid="admin-unhide"]');
+  let x = await db();
+  check('숨기면 비공개', x.saunas.find((s) => s.id === ids.sid).visibility, 'hidden');
+  check('숨길 때 개인 기록에 이름 보존', x.places.find((p) => p.id === ids.pid).custom_name, '삭제테스트탕');
+  await go('/admin/places');
+  await page.fill('[data-testid="admin-place-search"]', '삭제테스트');
+  await page.waitForSelector('[data-testid="admin-place-hidden"]');
+  checkTrue('관리자 목록에 숨김 표시', true, null);
+  await go('/?q=삭제테스트');
+  checkTrue('홈 검색에서 숨긴 장소 제외', !/삭제테스트탕/.test(await page.locator('main').innerText()), null);
+
+  await go(`/admin/places/${ids.sid}?tab=manage`);
+  await page.click('[data-testid="admin-unhide"]');
+  await page.waitForSelector('[data-testid="admin-hide"]');
+  check('다시 공개', (await db()).saunas.find((s) => s.id === ids.sid).visibility, 'public');
+
+  await shot('admin-manage-390');
+  await page.click('[data-testid="admin-delete"]');
+  await page.fill('[data-testid="admin-delete-confirm"]', '다른 이름');
+  await shot('admin-delete-dialog-390');
+  await page.getByRole('dialog').getByRole('button', { name: '영구 삭제' }).click();
+  await page.waitForTimeout(300);
+  checkTrue('이름이 다르면 삭제하지 않음', (await db()).saunas.some((s) => s.id === ids.sid), null);
+  await page.fill('[data-testid="admin-delete-confirm"]', '삭제테스트탕');
+  await page.getByRole('dialog').getByRole('button', { name: '영구 삭제' }).click();
+  await page.waitForURL(/\/admin\/places$/);
+  x = await db();
+  checkTrue('완전 삭제', !x.saunas.some((s) => s.id === ids.sid), null);
+  const kept = x.places.find((p) => p.id === ids.pid);
+  check('개인 기록은 남고 연결만 끊김', [kept?.sauna_id ?? null, kept?.custom_name], [null, '삭제테스트탕']);
+});
+
 current = { name: '런타임 오류', checks: [], ok: true };
 check('페이지 오류 없음', pageErrors, []);
 results.push(current);
