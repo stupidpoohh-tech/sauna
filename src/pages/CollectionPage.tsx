@@ -38,7 +38,7 @@ export function CollectionPage({ initialTab }: { initialTab?: Tab }) {
 
   if (tab !== 'visited')
     return (
-      <div className="mx-auto max-w-6xl pb-10">
+      <div className="collection-page mx-auto max-w-6xl pb-10">
         <PageHeader eyebrow={<Link to="/my">MY</Link>} title={tab === 'wishlist' ? '한탕 계획' : '나의 탕 도면'} />
         <div className="px-5 pt-2 lg:px-8">{tab === 'wishlist' ? <WishlistTab /> : <PlansTab />}</div>
       </div>
@@ -71,7 +71,7 @@ type SortKey = 'count' | 'recent' | 'first' | 'rating' | 'name';
 
 function PlaceGrid({ summaries, initialFavorite }: { summaries: PlaceSummary[]; initialFavorite: boolean }) {
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState<SortKey>('first');
+  const [sort, setSort] = useState<SortKey>('count');
   const [region, setRegion] = useState('');
   const [category, setCategory] = useState<Category | ''>('');
   const [favorite, setFavorite] = useState(initialFavorite);
@@ -110,10 +110,10 @@ function PlaceGrid({ summaries, initialFavorite }: { summaries: PlaceSummary[]; 
         </label>
         <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
           <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-10 w-full min-w-0" aria-label="정렬">
+            <option value="count">방문 횟수순</option>
             <option value="first">도감 번호순</option>
             <option value="name">이름순</option>
             <option value="recent">최근 방문순</option>
-            <option value="count">방문 횟수순</option>
             <option value="rating">나의 평점순</option>
           </Select>
           <Select value={region} onChange={(e) => setRegion(e.target.value)} className="h-10 w-full min-w-0" aria-label="지역">

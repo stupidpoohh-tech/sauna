@@ -32,6 +32,7 @@ import { AdminIllustrations } from '@/pages/AdminIllustrations';
 import { AdminPlacePage, AdminPlacesPage, PlaceEditPage } from '@/pages/AdminPlacePage';
 import { AdminReportsPage } from '@/pages/AdminReportsPage';
 import { NotFoundPage, SetupRequiredPage } from '@/pages/MiscPages';
+import './desktop.css';
 
 const EditorPage = lazy(() => import('@/pages/EditorPage').then((m) => ({ default: m.EditorPage })));
 const StatisticsPage = lazy(() => import('@/pages/StatisticsPage').then((m) => ({ default: m.StatisticsPage })));

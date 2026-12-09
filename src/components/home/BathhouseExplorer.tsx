@@ -251,6 +251,7 @@ export function BathhouseExplorer() {
   if (userMode)
     return (
       <section className="explorer" id="explorer" aria-label="한탕주의자 검색 결과">
+        <GlobalSearch />
         <UserSearchResults query={q} />
       </section>
     );
@@ -302,6 +303,7 @@ export function BathhouseExplorer() {
           <Plus className="size-4" /> 목욕탕 등록
         </ButtonLink>
       </div>
+      <GlobalSearch />
       {filters}
       <div className="explorer-body">
         <div className={cn('explorer-map', full && 'is-full')} data-testid="explorer-map" data-full={full}>

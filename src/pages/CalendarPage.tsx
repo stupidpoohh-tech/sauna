@@ -57,7 +57,7 @@ export function CalendarPage() {
   return (
     <div className="mx-auto max-w-5xl pb-10">
       <PageHeader eyebrow="Calendar" title="한탕 일지" />
-      <div className="lg:grid lg:grid-cols-[1fr_300px] lg:gap-8 lg:px-8">
+      <div className="calendar-layout lg:grid lg:grid-cols-[1fr_300px] lg:gap-8 lg:px-8">
         <section className="px-5 lg:px-0">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="display text-[22px] num" data-testid="calendar-month">
@@ -122,6 +122,10 @@ export function CalendarPage() {
             </span>
           </div>
 
+
+        </section>
+
+        <aside className="calendar-details mt-6 px-5 lg:mt-12 lg:px-0">
           {selected && (
             <div className="mt-5 rounded-md border border-line bg-surface p-4" data-testid="day-detail">
               <div className="mb-2 flex items-center justify-between">
@@ -173,9 +177,6 @@ export function CalendarPage() {
               )}
             </div>
           )}
-        </section>
-
-        <aside className="mt-6 px-5 lg:mt-12 lg:px-0">
           <p className="eyebrow mb-3">{m}월 요약</p>
           <div className="grid grid-cols-2 gap-4" data-testid="month-summary">
             <Stat label="방문 횟수" value={summary.visits} />

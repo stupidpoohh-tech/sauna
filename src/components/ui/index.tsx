@@ -326,7 +326,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel = '확인', dang
 // ── Page header ───────────────────────────────────────────────────────────
 export function PageHeader({ title, eyebrow, actions, back, className }: { title: ReactNode; eyebrow?: ReactNode; actions?: ReactNode; back?: ReactNode; className?: string }) {
   return (
-    <header className={cn('flex flex-wrap items-end justify-between gap-x-3 gap-y-2 px-5 pt-5 pb-4 lg:px-8 lg:pt-8', className)}>
+    <header className={cn('page-heading flex flex-wrap items-end justify-between gap-x-3 gap-y-2 px-5 pt-5 pb-4 lg:px-8 lg:pt-8', className)}>
       <div className="min-w-0">
         {back}
         {eyebrow && <p className="eyebrow mb-1">{eyebrow}</p>}
@@ -340,7 +340,7 @@ export function PageHeader({ title, eyebrow, actions, back, className }: { title
 export function Stat({ label, value, sub, hint, className, testId }: { label: string; value: ReactNode; sub?: ReactNode; hint?: ReactNode; className?: string; testId?: string }) {
   sub = sub ?? hint;
   return (
-    <div className={cn('min-w-0', className)} data-testid={testId}>
+    <div className={cn('stat-block min-w-0', className)} data-testid={testId}>
       <div className="num text-[20px] leading-tight font-semibold tracking-tight" data-value>{value}</div>
       <div className="mt-0.5 text-[12px] leading-snug text-mute">{label}</div>
       {sub && <div className="text-[11px] text-mute">{sub}</div>}
@@ -350,7 +350,7 @@ export function Stat({ label, value, sub, hint, className, testId }: { label: st
 
 export function SectionTitle({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn('mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2', className)}>
+    <div className={cn('section-heading mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2', className)}>
       <h2 className="text-[15px] font-semibold">{children}</h2>
       {action}
     </div>
