@@ -248,6 +248,11 @@ export class LocalApi implements AtlasApi {
         db.statsSince = null;
         next.visit_stats_include_past = false;
       }
+      // 서버 트리거(apply_review_public_settings)와 같은 규칙: 바꾼 공개 설정을 내 모든 평가에 적용, 켤 때는 방문이 확인된 평가만
+      for (const [key, col] of [['review_rating_public', 'is_rating_public'], ['review_text_public', 'is_review_public']] as const) {
+        if (next[key] === prev[key]) continue;
+        for (const r of db.reviews) if (!next[key] || this.hasVisit(db, r.sauna_id)) r[col] = next[key];
+      }
       db.privacy = next;
     });
   }

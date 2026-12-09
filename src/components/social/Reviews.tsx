@@ -1,7 +1,7 @@
 /**
  * 장소별 평점·한줄평.
  * - 평점은 '나의 장소 평점'(user_places.rating) 하나뿐입니다. 평점 공개는 개별 평점을 보여 줄지만 고르며, 평균에는 공개 여부와 관계없이 반영됩니다.
- * - 한줄평은 사용자×목욕탕 1건(150자). 평점 공개·한줄평 공개는 따로 고르며 기본은 비공개입니다.
+ * - 한줄평은 사용자×목욕탕 1건(150자). 평점 공개·한줄평 공개는 평가마다 고르지 않고 개인정보 공개 설정(/my/privacy)을 따릅니다(새 계정 기본 공개).
  * - 완료 방문이 있어야 작성할 수 있고, 서버(DB 트리거)가 다시 검증합니다.
  */
 import { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import { MY_KEY } from '@/hooks/useAtlas';
 import { useAuth } from '@/stores/auth';
 import { toast } from '@/stores/toast';
 import { formatDotDate } from '@/lib/domain/dates';
-import { REVIEW_MAX, type ReviewSort } from '@/lib/social';
+import { DEFAULT_PRIVACY, REVIEW_MAX, type ReviewSort } from '@/lib/social';
 import type { PlaceSummary } from '@/lib/domain/places';
 import { Button, ConfirmDialog, ErrorState, LoadingBlock, Notice, RatingInput, Select, Textarea } from '@/components/ui';
 import { ReportSheet } from '@/components/SharedSheets';
@@ -39,8 +39,6 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
   const privacy = useQuery({ queryKey: ['privacy', user?.id], queryFn: () => api.getPrivacy(), enabled: Boolean(user) });
   const [rating, setRating] = useState<number | null>(summary?.avgRating ?? null);
   const [content, setContent] = useState('');
-  const [ratingPublic, setRatingPublic] = useState(false);
-  const [reviewPublic, setReviewPublic] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,8 +47,6 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
   useEffect(() => {
     if (!mine.data) return;
     setContent(mine.data.content ?? '');
-    setRatingPublic(mine.data.is_rating_public);
-    setReviewPublic(mine.data.is_review_public);
   }, [mine.data]);
 
   if (!user) return null;
@@ -61,7 +57,10 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
         방문 완료 기록이 있는 목욕탕만 평가할 수 있습니다. 한탕 완료를 기록하면 평점과 한줄평을 남길 수 있습니다.
       </p>
     );
-  if (mine.isLoading) return <LoadingBlock className="min-h-20" />;
+  if (mine.isLoading || privacy.isLoading) return <LoadingBlock className="min-h-20" />;
+  // 공개 여부는 설정 한 곳에서 정합니다(설정을 읽지 못하면 기본값).
+  const ratingPublic = privacy.data?.review_rating_public ?? DEFAULT_PRIVACY.review_rating_public;
+  const reviewPublic = privacy.data?.review_text_public ?? DEFAULT_PRIVACY.review_text_public;
   const existing = mine.data ?? null;
   const tooLong = content.trim().length > REVIEW_MAX && content.trim() !== (existing?.content ?? '');
 
@@ -74,7 +73,7 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
         await api.updatePlace(summary.place.id, { rating });
         ratingSaved = true;
       }
-      const wantsReview = Boolean(content.trim()) || ratingPublic || reviewPublic;
+      const wantsReview = Boolean(content.trim()) || (ratingPublic && rating != null);
       if (saunaId && (existing || wantsReview)) {
         await api.saveMyReview(saunaId, { content: content.trim() || null, is_rating_public: ratingPublic, is_review_public: reviewPublic });
       }
@@ -95,8 +94,6 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
     try {
       await api.deleteReview(existing.id);
       setContent('');
-      setRatingPublic(false);
-      setReviewPublic(false);
       await invalidateReviewQueries(qc, saunaId);
       toast.show('한줄평을 삭제했습니다. 나의 평점은 그대로 남습니다.');
       setConfirmDelete(false);
@@ -125,16 +122,13 @@ export function MyReviewEditor({ saunaId, summary, onDone, compact }: { saunaId:
                 {content.trim().length}/{REVIEW_MAX}
               </p>
             </div>
-            <div className="space-y-1">
-              <label className="review-toggle">
-                <input type="checkbox" checked={ratingPublic} onChange={(e) => setRatingPublic(e.target.checked)} data-testid="rating-public" />
-                <span>평점 공개 · 목욕탕 한줄평 탭에 내 평점이 보입니다. 공개하지 않아도 평균 평점에는 반영됩니다(누구의 평점인지는 보이지 않음).</span>
-              </label>
-              <label className="review-toggle">
-                <input type="checkbox" checked={reviewPublic} onChange={(e) => setReviewPublic(e.target.checked)} data-testid="review-public" />
-                <span>한줄평 공개 · 닉네임과 함께 다른 한탕주의자에게 보입니다.</span>
-              </label>
-            </div>
+            <p className="text-[12px] text-mute" data-testid="review-visibility">
+              평점 {ratingPublic ? '공개' : '비공개'} · 한줄평 {reviewPublic ? '공개' : '비공개'} ·{' '}
+              <Link to="/my/privacy" className="underline">
+                공개 설정에서 변경
+              </Link>
+              {!ratingPublic && <> · 평점을 공개하지 않아도 평균 평점에는 반영됩니다(누구의 평점인지는 보이지 않음).</>}
+            </p>
             {(ratingPublic || reviewPublic) && privacy.data && !privacy.data.is_public && (
               <p className="text-[12px] text-mute">공개 프로필이 꺼져 있어 닉네임과 프로필 그림만 보이고 프로필 링크는 생기지 않습니다.</p>
             )}

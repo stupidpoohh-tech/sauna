@@ -140,6 +140,11 @@ const PRIVACY_ITEMS: { key: keyof PrivacySettings; label: string; hint: string; 
   { key: 'share_activity', label: '공개 활동을 한탕 소식에 공유', hint: '한탕 소식은 아직 운영하지 않습니다. 지금은 켜도 아무것도 공유되지 않아 선택할 수 없습니다.', disabled: '준비 중' },
 ];
 
+const REVIEW_ITEMS: { key: keyof PrivacySettings; label: string; hint: string }[] = [
+  { key: 'review_rating_public', label: '평점 공개', hint: '목욕탕 한줄평 탭에 내 평점이 닉네임과 함께 보입니다. 끄더라도 평균 평점에는 반영됩니다(누구의 평점인지는 보이지 않음).' },
+  { key: 'review_text_public', label: '한줄평 공개', hint: '남긴 한줄평이 닉네임과 함께 다른 한탕주의자에게 보입니다.' },
+];
+
 const STATS_ITEMS: { key: keyof PrivacySettings; label: string; hint: string }[] = [
   {
     key: 'share_visit_stats',
@@ -176,7 +181,7 @@ export function PrivacyPage() {
     try {
       qc.setQueryData(['privacy', user?.id], { ...s, ...patch });
       await api.updatePrivacy(patch);
-      await Promise.all([qc.invalidateQueries({ queryKey: ['privacy'] }), qc.invalidateQueries({ queryKey: ['public-profile'] }), qc.invalidateQueries({ queryKey: ['reviews'] }), qc.invalidateQueries({ queryKey: ['profile-search'] }), qc.invalidateQueries({ queryKey: ['discover'] })]);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['privacy'] }), qc.invalidateQueries({ queryKey: ['my-review'] }), qc.invalidateQueries({ queryKey: ['my-reviews'] }), qc.invalidateQueries({ queryKey: ['sauna'] }), qc.invalidateQueries({ queryKey: ['public-profile'] }), qc.invalidateQueries({ queryKey: ['reviews'] }), qc.invalidateQueries({ queryKey: ['profile-search'] }), qc.invalidateQueries({ queryKey: ['discover'] })]);
     } catch (e) {
       toast.error(e);
       await qc.invalidateQueries({ queryKey: ['privacy'] });
@@ -209,6 +214,19 @@ export function PrivacyPage() {
           );
         })}
       </ul>
+      <h2 className="mt-8 text-[15px] font-semibold">평점·한줄평 공개</h2>
+      <p className="mt-1 text-[12px] text-mute">평가를 남길 때마다 고르지 않고 여기 설정을 따릅니다. 바꾸면 지금까지 남긴 평가에도 바로 적용됩니다. 공개는 방문이 확인된 평가에만 적용됩니다.</p>
+      <ul className="mt-1" data-testid="review-settings">
+        {REVIEW_ITEMS.map((it) => (
+          <li key={it.key} className="switch-row">
+            <label htmlFor={`pv-${it.key}`} className="min-w-0">
+              <p>{it.label}</p>
+              <small>{it.hint}</small>
+            </label>
+            <input id={`pv-${it.key}`} type="checkbox" role="switch" checked={s[it.key]} disabled={saving === it.key} onChange={(e) => void toggle(it.key, e.target.checked)} data-testid={`pv-${it.key}`} />
+          </li>
+        ))}
+      </ul>
       <h2 className="mt-8 text-[15px] font-semibold">탕방 방문 통계</h2>
       <ul className="mt-1" data-testid="stats-settings">
         {STATS_ITEMS.map((it) => {
@@ -226,7 +244,7 @@ export function PrivacyPage() {
       </ul>
       {!s.is_public && <p className="mt-2 text-[12px] text-mute">공개 프로필이 꺼져 있으면 위의 공개 프로필 항목을 켜 두어도 다른 사람에게 보이지 않습니다. 미리보기로 구성만 확인할 수 있습니다.</p>}
       <div className="mt-4 rounded-md bg-[#f0f7fc] p-3 text-[12px] leading-relaxed text-[#24364a]">
-        평점·한줄평·탕 도면은 목욕탕마다 따로 공개 여부를 고릅니다. 공개 프로필을 꺼도 공개로 둔 한줄평과 도면은 목욕탕 상세 화면에 닉네임과 함께 계속 보이며, 그 목욕탕에 다녀왔다는 사실이 드러날 수 있습니다. 내리려면 각 목욕탕의 한줄평 탭이나 도면 공개 화면에서 비공개로 바꾸세요.
+        공개 프로필을 꺼도 공개로 둔 평점·한줄평과 도면은 목욕탕 상세 화면에 닉네임과 함께 계속 보이며, 그 목욕탕에 다녀왔다는 사실이 드러날 수 있습니다. 평점·한줄평은 위의 '평점·한줄평 공개'를, 도면은 도면 공개 화면에서 비공개로 바꾸세요.
       </div>
       {username && (
         <ButtonLink to={`/users/${username}?preview=1`} className="mt-4">

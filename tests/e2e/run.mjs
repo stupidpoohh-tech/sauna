@@ -753,36 +753,52 @@ await scenario('홈 탐색 — 목록·지도 공유 상태, 전체화면, 정�
   await useLocalMapStyle(false);
 });
 
-await scenario('평점·한줄평 — 방문 필수, 공개 범위 분리, 방문 삭제 시 공개 제외', async () => {
+await scenario('평점·한줄평 — 방문 필수, 기본 공개, 설정에서 공개 범위 변경, 방문 삭제 시 공개 제외', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   let d = await db();
   const spa = d.places.find((p) => p.custom_name === '스파레이' && p.sauna_id);
   await go(`/my/saunas/${spa.id}?tab=reviews`);
   await page.click('[data-testid="review-open"]');
   await page.waitForSelector('[data-testid="review-editor"]');
-  check('공개 체크는 기본 꺼짐', [await page.isChecked('[data-testid="rating-public"]'), await page.isChecked('[data-testid="review-public"]')], [false, false]);
+  check('평가마다 공개 여부를 묻지 않음', await page.locator('[data-testid="review-editor"] input[type="checkbox"]').count(), 0);
+  check('설정에 따른 공개 안내(기본 공개)', (await text('[data-testid="review-visibility"]')).startsWith('평점 공개 · 한줄평 공개'), true);
   const four = page.locator('[data-testid="review-editor"] [role="radio"][aria-label^="4탕"]');
   if ((await four.getAttribute('aria-checked')) !== 'true') await four.click();
   await page.fill('[data-testid="review-text"]', '물이 뜨겁고 냉탕이 깊습니다.');
-  await page.check('[data-testid="rating-public"]');
   await page.click('[data-testid="review-save"]');
   await page.waitForTimeout(400);
   d = await db();
   const r1 = d.reviews.find((r) => r.sauna_id === spa.sauna_id);
-  checkTrue('한줄평 저장(평점만 공개)', r1 && r1.is_rating_public === true && r1.is_review_public === false, r1);
+  checkTrue('저장하면 기본으로 평점·한줄평 공개', r1 && r1.is_rating_public === true && r1.is_review_public === true, r1);
   check('개인 평점은 user_places에 1개만 저장', d.places.find((p) => p.id === spa.id).rating != null, true);
   let items = await page.locator('[data-testid="review-item"]').allInnerTexts();
-  checkTrue('비공개 한줄평 본문은 공개 목록에 없음', items.length === 1 && !items[0].includes('냉탕'), items);
+  checkTrue('공개 목록에 본문 표시', items.some((t) => t.includes('냉탕')), items);
   const statsBefore = await page.locator('[data-testid="public-score"]').innerText().catch(() => '');
   checkTrue('공개 평점 1개 → 평균 표시(1자리)', /\d\.\d/.test(statsBefore) || /\d/.test(statsBefore), statsBefore);
-
-  await page.click('[data-testid="review-open"]');
-  await page.check('[data-testid="review-public"]');
-  await page.click('[data-testid="review-save"]');
-  await page.waitForTimeout(400);
-  items = await page.locator('[data-testid="review-item"]').allInnerTexts();
-  checkTrue('한줄평 공개 후 목록에 본문 표시', items.some((t) => t.includes('냉탕')), items);
   check('공개 프로필이 꺼져 있으면 작성자 링크 없음', await page.locator('[data-testid="review-author-link"]').count(), 0);
+
+  // 설정에서 한줄평 공개를 끄면 기존 평가에도 바로 적용
+  await go('/my/settings');
+  await page.click('[data-testid="settings-privacy-link"] a');
+  await page.waitForSelector('[data-testid="review-settings"]');
+  check('설정 기본값: 평점·한줄평 공개 켜짐', [await page.isChecked('[data-testid="pv-review_rating_public"]'), await page.isChecked('[data-testid="pv-review_text_public"]')], [true, true]);
+  await page.click('[data-testid="pv-review_text_public"]');
+  await page.waitForTimeout(400);
+  d = await db();
+  check('한줄평 공개를 끄면 기존 평가 비공개', [d.reviews.find((r) => r.sauna_id === spa.sauna_id).is_rating_public, d.reviews.find((r) => r.sauna_id === spa.sauna_id).is_review_public], [true, false]);
+  await go(`/my/saunas/${spa.id}?tab=reviews`);
+  items = await page.locator('[data-testid="review-item"]').allInnerTexts();
+  checkTrue('비공개 한줄평 본문은 공개 목록에 없음', !items.some((t) => t.includes('냉탕')), items);
+  await page.click('[data-testid="review-open"]');
+  check('편집 화면에 설정 반영', (await text('[data-testid="review-visibility"]')).startsWith('평점 공개 · 한줄평 비공개'), true);
+  await page.click('[data-testid="review-save"]');
+  await page.waitForTimeout(300);
+  check('다시 저장해도 설정대로 비공개 유지', (await db()).reviews.find((r) => r.sauna_id === spa.sauna_id).is_review_public, false);
+  await go('/my/privacy');
+  await page.click('[data-testid="pv-review_text_public"]');
+  await page.waitForTimeout(400);
+  check('다시 켜면 공개', (await db()).reviews.find((r) => r.sauna_id === spa.sauna_id).is_review_public, true);
+  await go(`/my/saunas/${spa.id}?tab=reviews`);
   const tooLong = 'ㄱ'.repeat(151);
   await page.click('[data-testid="review-open"]');
   await page.fill('[data-testid="review-text"]', tooLong);
@@ -800,7 +816,6 @@ await scenario('평점·한줄평 — 방문 필수, 공개 범위 분리, 방�
   await go(`/my/saunas/${single.id}?tab=reviews`);
   await page.click('[data-testid="review-open"]');
   await page.fill('[data-testid="review-text"]', '방문 검증용 한줄평');
-  await page.check('[data-testid="review-public"]');
   await page.click('[data-testid="review-save"]');
   await page.waitForTimeout(300);
   check('방문 장소 한줄평 공개', (await page.locator('[data-testid="review-item"]').allInnerTexts()).filter((t) => t.includes('방문 검증용')).length, 1);

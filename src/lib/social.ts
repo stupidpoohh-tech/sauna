@@ -46,6 +46,10 @@ export interface PrivacySettings {
   share_visit_stats: boolean;
   /** 동의 이전에 기록한 방문도 집계에 포함 */
   visit_stats_include_past: boolean;
+  /** 평점 공개(새 평가 기본값이자 내 모든 평가에 적용, 새 계정 기본 동의) */
+  review_rating_public: boolean;
+  /** 한줄평 공개(새 평가 기본값이자 내 모든 평가에 적용, 새 계정 기본 동의) */
+  review_text_public: boolean;
 }
 
 /** 새 계정 기본값: 모두 공개·방문 통계 집계 동의(서버 profile_privacy_settings 기본값과 같음). 한탕 소식 공유는 미구현이라 꺼짐. */
@@ -61,6 +65,8 @@ export const DEFAULT_PRIVACY: PrivacySettings = {
   share_activity: false,
   share_visit_stats: true,
   visit_stats_include_past: true,
+  review_rating_public: true,
+  review_text_public: true,
 };
 
 /** 내 장소별 평가(소유자만 조회). rating은 개인 장소 평점을 서버가 그대로 복사한 값입니다. */

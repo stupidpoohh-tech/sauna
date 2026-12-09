@@ -143,7 +143,11 @@ export function SettingsPage() {
           <li>평면도는 직접 ‘공개’한 경우에만 공개 스냅샷이 만들어지며, 개인 메모와 만족도는 포함되지 않습니다.</li>
           <li>사진은 업로드하거나 저장하지 않습니다.</li>
           <li>서비스 개선을 위해 화면 이동과 기능 사용 횟수를 계정과 연결하지 않고 집계합니다. 검색어, 메모, 기록 내용, 금액, 평점은 집계에 포함하지 않습니다.</li>
+          <li>평점·한줄평 공개는 기본으로 켜져 있으며, 개인정보 공개 설정에서 끌 수 있습니다.</li>
         </ul>
+        <div className="mt-3" data-testid="settings-privacy-link">
+          <ButtonLink to="/my/privacy">개인정보 공개 설정</ButtonLink>
+        </div>
       </section>
 
       <FeedbackSection />
