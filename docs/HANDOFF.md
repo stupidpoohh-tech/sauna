@@ -1,0 +1,102 @@
+# 작업 인계 메모 (2026-12-09 기준)
+
+새 세션은 이 문서부터 읽고 시작합니다. 세부 설계는 각 문서(아래 "참고 문서")에 있습니다.
+
+## 1. 프로젝트
+
+- 서비스: 한탕주의보 (SAUNA ALERT) · 운영 https://sauna-alert.pages.dev
+- 스택: React + TypeScript + Vite + Tailwind v4, Supabase(DB·인증), Cloudflare Pages(+ Pages Functions)
+- 개발 브랜치: `claude/happy-turing-n4brcf` (PR은 요청이 있을 때만)
+- 운영 배포: 이 브랜치의 최신 코드가 운영에 반영되어 있음을 2026-12-09에 배포 번들로 확인함
+
+## 2. 현재 상태
+
+### 코드 (마지막 커밋 `2bb53d4` 이후 이 문서 추가)
+최근 반영된 기능:
+- 장소 정보(영업시간·요금·매점 메뉴·시설) 사용자 직접 수정 → 즉시 반영 + 변경 이력 기록, 관리자 되돌리기 (대표 그림은 관리자 전용 유지)
+  - DB: `save_place_info`, `place_revisions`, `revert_place_revision`, 테이블 `place_info_revisions`
+  - 일반 사용자는 이름·주소·좌표 수정 불가(수정 제안으로), 하루 30회 제한
+  - 화면: `/explore/saunas/:id/edit`(사용자), 관리자 화면의 "변경 이력" 탭
+- 홈 지도: 핀 위 사우나 이름표(겹치면 숨김), PC는 지도에 보이는 영역의 사우나만 목록에 표시, 모바일은 5곳 + "더 보기"(10곳씩)
+- 개인정보 공개 설정: 신규 가입자는 기본 모두 켜짐(`share_activity`만 꺼짐). 기존 계정은 바꾸지 않음
+- 평균 평점: 공개 여부와 관계없이 방문 확인된 평점 모두 집계(개별 평점은 비공개 유지)
+- 오류 화면에 서버 오류 코드·원문 표시(`오류 코드: …`)
+
+### 검증 결과 (이 세션에서 실제 실행)
+- `npm run build` 통과
+- 단위 테스트 94/94, DB 테스트 55/55, E2E 18/18
+
+### 운영 DB
+- 2026-12-09 사용자가 SQL Editor로 적용 완료(사용자 보고):
+  1. `sauna_directory` 뷰를 최신 정의(20261212 기준)로 재생성
+  2. `20261213000000_place_info_edits.sql`
+  3. `20261214000000_privacy_defaults_rating_stats.sql`
+- 적용 후 비로그인 목록 조회 정상(사용자 확인). 13·14번 적용 결과는 Claude가 직접 확인하지 못함.
+  확인 쿼리는 아래 "운영 DB 확인 쿼리" 참고.
+
+## 3. 해결한 운영 장애 기록 (재발 방지용)
+
+- 증상: 비로그인(인스타그램·카카오톡 인앱 브라우저, 새 창)에서 홈 목록 "이 작업을 수행할 권한이 없습니다", 목욕탕 0곳
+- 오류 원문: `42501 · permission denied for table reviews`
+- 원인(추정, 재현으로 확인): 운영의 `sauna_directory` 뷰가 예전 정의(`reviews`를 직접 읽음)로 되돌아가 있었음.
+  20261210 이후 `reviews`는 비로그인 읽기 권한이 없으므로 비로그인 조회만 실패. 로그인 상태는 통과했지만 평점 집계가 본인 것만 반영됐을 수 있음.
+  예전 마이그레이션(20261208·20261209)을 다시 실행해 뷰가 덮어써진 것으로 추정.
+- 조치: 최신 뷰 정의 재생성(평점은 `sauna_review_stats()` SECURITY DEFINER 함수로만 집계)
+- 교훈: **이미 적용한 마이그레이션 파일은 다시 실행하지 않는다.** 뷰 정의가 예전 것으로 덮어써질 수 있음.
+
+## 4. 운영 DB 확인 쿼리 (읽기 전용)
+
+```sql
+select
+  to_regclass('public.place_info_revisions') is not null           as edits_table,
+  to_regprocedure('public.save_place_info(uuid,jsonb)') is not null as save_fn,
+  to_regprocedure('public.revert_place_revision(uuid)') is not null as revert_fn,
+  (select column_default from information_schema.columns
+    where table_schema = 'public' and table_name = 'profile_privacy_settings'
+      and column_name = 'is_public')                                as privacy_default,
+  (select count(*) from public.profiles p
+    where not exists (select 1 from public.profile_privacy_settings s where s.user_id = p.id)) as profiles_without_privacy;
+-- 기대값: true, true, true, true, 0
+```
+
+비로그인 권한으로 목록 조회 재현(데이터 변경 없음):
+```sql
+begin;
+set local role anon;
+select * from public.sauna_directory where visibility = 'public' order by name limit 3;
+rollback;
+```
+열을 몇 개만 고르면 집계 조인이 생략되어 권한 문제가 가려질 수 있으므로 `select *`로 확인합니다.
+
+## 5. 남은 확인 사항 (미검증)
+
+- 운영에서 일반 계정 "장소 정보 수정" 저장 → 즉시 반영, 관리자 "변경 이력"·되돌리기 동작
+- 운영에서 신규 가입 계정의 공개 설정 기본값
+- 운영 평균 평점에 비공개 평점 포함 여부
+
+## 6. 작업 원칙 (사용자 지시)
+
+- 실제로 수행하지 않은 테스트·배포를 완료로 보고하지 않는다. 확인 못 한 것은 그렇다고 적는다.
+- 운영 DB 변경은 사전 백업과 테스트 DB 검증 후. 파괴적 변경 금지. 가상 데이터를 운영 DB에 넣지 않는다.
+- 운영 Supabase에 Claude가 직접 요청을 보내지 않는다(세션 권한 검사에서 거부됨). 사용자에게 SQL을 드리고 결과를 받는다.
+- 개인 원본 테이블의 RLS를 완화해 공개 기능을 만들지 않는다. 불필요한 SECURITY DEFINER 금지.
+- service_role·비밀 키를 프런트엔드에 넣지 않는다. 관리자 판정은 사용자가 고칠 수 있는 메타데이터에 의존하지 않는다.
+- 요청 범위를 넘어 개발 범위를 넓히지 않는다. 미구현 기능을 동작하는 것처럼 표시하지 않는다.
+- 응답: 격식 있는 입니다체, 가설은 가설로 제시, 이견은 끝에 짧게.
+- 브랜드: 색 #00DC84, #00b7ff, #000a14, #2870ff, #6f36ff · 서체 freesentation
+
+## 7. 개발·검증 명령
+
+```bash
+npm install
+npm run build
+npx vitest run                                   # 단위
+bash tests/db/reset.sh && REQUIRE_DB=1 npm run test:db   # DB (로컬 PostgreSQL 필요)
+npm run test:e2e                                 # E2E (Playwright, 로컬 모드)
+```
+
+## 8. 참고 문서
+
+- `docs/SETUP.md` 설치·마이그레이션 순서 · `docs/TESTING.md` 테스트
+- `docs/PLACE_INFO.md` 장소 정보·사용자 수정·변경 이력 · `docs/SOCIAL.md` 프로필·공개 설정·평가
+- `docs/DISCOVERY.md` 탕방 · `docs/ARCHITECTURE.md` 구조
