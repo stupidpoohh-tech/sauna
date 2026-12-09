@@ -137,3 +137,21 @@
   .editor-library [data-module] > span { font-size: 12px; }
   .editor-library [data-testid="armed-hint"] { flex-wrap: wrap; }
 }
+
+@media (min-width: 1024px) {
+  .calendar-layout { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 32px; }
+  .calendar-details { margin-top: 0; }
+  .calendar-details [data-testid="day-detail"] { margin-top: 0; margin-bottom: 28px; }
+  .calendar-details [data-testid="day-detail"] > div:first-child { flex-wrap: wrap; gap: 8px; }
+  .calendar-details [data-testid="day-detail"] li { flex-wrap: wrap; }
+  .app-main .place-information[data-testid] { display: block; }
+  .place-info-primary.has-prices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 32px; align-items: start; }
+  .place-info-primary.has-prices > * { min-width: 0; grid-column: 1 / -1; }
+  .place-info-primary.has-prices > .place-basic-info { grid-column: 1; grid-row: 1; }
+  .place-info-primary.has-prices > .price-ticket { grid-column: 2; grid-row: 1; margin-top: 0; width: 100%; }
+  .place-info-primary.has-prices > .place-amenities, .place-info-primary.has-prices > .place-links { margin-top: 0; }
+  .place-information[data-testid] > section { max-width: 760px; margin-top: 32px; }
+  .food-board:has(.food-groups > :nth-child(2)) { max-width: 900px; }
+  .food-groups:has(> :nth-child(2)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 28px; }
+  .food-group { min-width: 0; }
+}

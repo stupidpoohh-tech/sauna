@@ -27,7 +27,7 @@ export const MAIN_NAV = [
   { to: '/my', label: 'MY', icon: User },
 ];
 
-/** PC 순서: 홈 · 탕방 · 한탕 도감 · 한탕 완료(기록 버튼) · MY */
+/** PC 순서: 홈 · 탕방 · 한탕 도감 · MY · 한탕 완료(기록 버튼) */
 const PC_NAV = [MAIN_NAV[0], MAIN_NAV[1], MAIN_NAV[3], MAIN_NAV[4], MAIN_NAV[2]];
 
 /** 도감 영역(도감·개인 지도)은 도감 탭, 나머지 /my 하위와 공개 프로필 편집은 MY 탭 */

@@ -141,7 +141,8 @@ export function PlaceInformation({ sauna: s, summary }: { sauna: Sauna | null; s
   const otherScopes = (['jjimjil'] as HoursScope[]).filter((sc) => hoursDisplay(data.hours, sc).any);
   return (
     <div className="place-information" data-testid="place-information">
-      <div>
+      <div className={cn("place-info-primary", data.prices.length > 0 && "has-prices")}>
+        <div className="place-basic-info">
         <h2>이용 정보</h2>
         {info.isLoading ? (
           <LoadingBlock className="min-h-24" />
@@ -231,6 +232,7 @@ export function PlaceInformation({ sauna: s, summary }: { sauna: Sauna | null; s
             )}
           </dl>
         )}
+        </div>
         <PriceTicket prices={data.prices} verifiedAt={s.last_verified_at} />
         {amen.length > 0 && (
           <section className="place-amenities">
@@ -317,6 +319,7 @@ export function FoodBoard({ sauna: s }: { sauna: Sauna }) {
               ))}
             </div>
           )}
+          <div className="food-groups">
           {MENU_CATEGORIES.filter(([c]) => visible.some((m) => m.category === c)).map(([c, label]) => (
             <div key={c} className="food-group">
               <h3>{label}</h3>
@@ -327,6 +330,7 @@ export function FoodBoard({ sauna: s }: { sauna: Sauna }) {
               </ul>
             </div>
           ))}
+          </div>
           {vendorHours.length > 0 && (
             <div className="food-hours">
               {vendorHours.map(({ sc, d }) => (
