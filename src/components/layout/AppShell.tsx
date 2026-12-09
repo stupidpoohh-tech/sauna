@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useAuth } from '@/stores/auth';
 import { cn } from '@/lib/cn';
+import { IntroGuide } from './IntroGuide';
 
 export function Logo({ className }: { className?: string }) {
   return (
@@ -128,6 +129,7 @@ export function AppShell() {
           ))}
         </ul>
       </nav>
+      <IntroGuide />
     </div>
   );
 }

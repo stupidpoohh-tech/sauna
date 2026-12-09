@@ -157,6 +157,23 @@ const inKorea = (p) => p && p.lat >= 33 && p.lat <= 38.7 && p.lng >= 124.5 && p.
 await go('/explore?backend=local');
 await page.evaluate(() => localStorage.clear());
 
+// ── 0. 첫 접속 이용 안내 ────────────────────────────────────────────────────
+await scenario('첫 접속 이용 안내 — 체크하면 다시 표시하지 않음', async () => {
+  await page.evaluate(() => sessionStorage.removeItem('sauna-atlas:intro-closed'));
+  await go('/');
+  check('첫 접속에 안내 표시', await page.locator('[data-testid="intro-guide"]').count(), 1);
+  await page.locator('.intro-guide-close').click();
+  check('닫기(X) 후 사라짐', await page.locator('[data-testid="intro-guide"]').count(), 0);
+  await page.evaluate(() => sessionStorage.removeItem('sauna-atlas:intro-closed')); // 다음 접속 가정
+  await go('/');
+  check('X로만 닫으면 다음 접속에 다시 표시', await page.locator('[data-testid="intro-guide"]').count(), 1);
+  await page.getByLabel('이 안내를 확인했습니다').check();
+  await page.waitForSelector('[data-testid="intro-guide"]', { state: 'detached' });
+  await page.evaluate(() => sessionStorage.removeItem('sauna-atlas:intro-closed'));
+  await go('/my/collection');
+  check('확인 체크 후 다른 화면·재접속에도 표시 안 함', await page.locator('[data-testid="intro-guide"]').count(), 0);
+});
+
 // ── 1. 운영자 기록 가져오기 ─────────────────────────────────────────────────
 await scenario('운영자 기록 가져오기 — 미리보기와 결과 수치', async () => {
   await go('/my/import');
