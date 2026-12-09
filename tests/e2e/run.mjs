@@ -615,12 +615,39 @@ await scenario('주소 API 미설정·결과 없음·변환 실패 구분, 지�
   const picked = await pickerLatLng();
   checkTrue('지도 클릭으로 핀 배치(대한민국 범위)', inKorea(picked), picked);
   checkTrue('위치 확인됨 표시', (await text('[data-testid="location-state"]')).includes('지도에서 고른 위치'), await text('[data-testid="location-state"]'));
+  // 4. 장소 정보 — 장소 정보 관리와 같은 폼(모두 선택)
+  await page.waitForSelector('[data-testid="place-info-draft"]');
+  check('등록 화면에 자유 텍스트 요금·운영시간 입력 없음', await page.locator('#ns-fee, #ns-hours').count(), 0);
+  check('등록 화면 장소 정보에 이름·주소 입력 없음', await page.locator('[data-testid="place-info-draft"] #ap-name').count(), 0);
+  await page.fill('#ap-phone', '02-111-2222');
+  await page.click('[data-testid="draft-tab-status"]');
+  await page.click('[data-testid="tri-outdoor_bath"] [role=radio]:has-text("있음")');
+  await page.click('[data-testid="tri-parking"] [role=radio]:has-text("없음")');
+  await page.locator('[data-testid="place-info-draft"]').scrollIntoViewIfNeeded();
+  await shot('new-sauna-info-390');
+  await page.click('[data-testid="draft-tab-hours"]');
+  await page.click('[data-testid="mode-daily"]');
+  await page.fill('[data-testid="h-main-open"]', '06:00');
+  await page.fill('[data-testid="h-main-close"]', '22:00');
+  await page.click('[data-testid="draft-tab-prices"]');
+  await page.click('.admin-presets button:has-text("기본 목욕료")');
+  await page.locator('[data-testid="price-row"] input[aria-label="금액"]').nth(0).fill('만원');
+  await page.click('[data-testid="register-sauna"]');
+  await page.waitForTimeout(400);
+  checkTrue('장소 정보 오류 시 등록하지 않음', !(await db()).saunas.some((x) => x.name === '직접선택탕') && new URL(page.url()).pathname === '/saunas/new', page.url());
+  await page.locator('[data-testid="price-row"] input[aria-label="금액"]').nth(0).fill('11000');
   await page.click('[data-testid="register-sauna"]');
   await page.waitForURL(/\/explore\/saunas\//, { waitUntil: 'commit' });
   let d = await db();
   const s1 = d.saunas.find((x) => x.name === '직접선택탕');
   check('지도 선택 등록 — 출처 map_pick', s1?.location_source, 'map_pick');
   check('지도 선택 등록 — 주소 저장', s1?.address, '테스트시 테스트구 직접로 9');
+  check('등록과 함께 기본 정보·시설 저장(나머지 미확인)', [s1?.phone, s1?.outdoor_bath, s1?.parking, s1?.fire_kiln], ['02-111-2222', 'yes', 'no', 'unknown']);
+  check('등록과 함께 운영시간 7개 요일 저장', (d.info[s1.id]?.hours ?? []).filter((h) => h.status === 'open' && h.opens_at?.startsWith('06:00')).length, 7);
+  check('등록과 함께 요금 저장(대표 요금)', (d.info[s1.id]?.prices ?? []).map((p) => [p.name, p.amount, p.is_representative]), [['기본 목욕료', 11000, true]]);
+  check('자유 텍스트 요금·운영시간은 비움', [s1?.admission_fee ?? null, s1?.opening_hours ?? null], [null, null]);
+  await page.waitForLoadState('networkidle');
+  checkTrue('상세 화면에 구조화 정보 표시', (await page.locator('main').innerText()).includes('11,000'), null);
 
   // 결과 없음 / 호출 한도 / 좌표 변환 실패
   await mockAddressApi({ coord: 'fail' });
@@ -1047,7 +1074,22 @@ let INFO_A = null;
 await scenario('장소 정보 — 관리자 입력·JSON 부분 업데이트·복수 조건 필터·상세 반영', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   const d0 = await db();
-  const pubs = d0.saunas.filter((x) => x.visibility === 'public');
+  // 등록 화면에서 시설을 입력한 곳(직접선택탕)이 홈 필터에 바로 잡히는지 먼저 확인합니다.
+  const reg = d0.saunas.find((x) => x.name === '직접선택탕');
+  await go('/');
+  await page.waitForSelector('[data-testid="feature-filters"]');
+  await page.click('[data-testid="feature-outdoor_bath"]');
+  await page.waitForTimeout(300);
+  const outdoorRows = await page.locator('[data-testid="sauna-row"]').allInnerTexts();
+  checkTrue('등록 화면에서 입력한 시설이 필터에 바로 반영(노천탕 = 직접선택탕)', outdoorRows.length === 1 && outdoorRows[0].includes('직접선택탕'), outdoorRows);
+  await page.click('[data-testid="feature-filters"] button:first-child');
+  // 이후 검사는 구조화 정보가 없는 공개 장소 기준이므로 이 장소는 숨김 처리합니다(관리자 숨기기와 같은 상태).
+  await page.evaluate(([k, id]) => {
+    const x = JSON.parse(localStorage.getItem(k));
+    x.saunas.find((s) => s.id === id).visibility = 'hidden';
+    localStorage.setItem(k, JSON.stringify(x));
+  }, [DB_KEY, reg.id]);
+  const pubs = d0.saunas.filter((x) => x.visibility === 'public' && x.id !== reg.id);
   checkTrue('공개 장소 3곳 이상', pubs.length >= 3, pubs.length);
   const [A, B, C] = pubs;
   INFO_A = A.id;
@@ -1183,7 +1225,7 @@ await scenario('장소 정보 — 관리자 입력·JSON 부분 업데이트·�
   await page.click('[data-testid="apply-filters"]');
   names = await page.locator('[data-testid="sauna-row"] .explorer-row-title').allInnerTexts();
   check('24시간 + 현재 영업 중 = B(운영시간 미등록 장소는 영업 중으로 단정하지 않음)', names, [B.name]);
-  check('목록 수 표시와 일치', await text('[data-testid="explorer-count"]'), '목욕탕 1곳');
+  check('목록 수 표시와 일치', await text('[data-testid="explorer-count"]'), '목욕탕 1곳' + (B.latitude == null ? ' · 위치 미확인 1곳' : ''));
   await page.click('[data-testid="feature-filters"] button:first-child');
   await page.waitForTimeout(300);
   const sorts = await page.$$eval('[data-testid="explorer-sort"] option', (os) => os.map((o) => o.textContent));

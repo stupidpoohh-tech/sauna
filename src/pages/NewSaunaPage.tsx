@@ -3,9 +3,11 @@
  * 1) 이미 등록된 사우나 검색(자체 DB) → 있으면 연결
  * 2) 없으면 이름·시설 유형·주소(도로명/지번) 입력 → 주소 후보 선택 → 좌표 변환 → 지도에서 확인·조정 → 등록
  * 3) 주소 API가 없거나 실패하면 지도에서 직접 위치를 고르거나 위치 미확인으로 저장
+ * 4) 장소 정보(기본 정보·시설·편의·운영시간·이용 요금·먹거리)는 장소 정보 관리와 같은 폼으로 입력(모두 선택).
+ *    등록 후 같은 저장 함수(save_place_info)로 한 번에 저장하므로 필터·정렬에 바로 쓰입니다.
  * 위도·경도는 사용자가 입력하지 않습니다.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, MapPin, Search } from 'lucide-react';
@@ -18,6 +20,7 @@ import { useMyAtlas, MY_KEY } from '@/hooks/useAtlas';
 import { useAuth } from '@/stores/auth';
 import { toast } from '@/stores/toast';
 import { useDebounced } from '@/hooks/useDebounced';
+import { PlaceInfoDraft, type PlaceInfoDraftHandle } from '@/pages/AdminPlacePage';
 
 export const REASON_LABEL: Record<SaunaCandidate['match_reason'], string> = {
   external_id: '같은 지도 장소',
@@ -40,7 +43,8 @@ export function NewSaunaPage() {
   const [query, setQuery] = useState(params.get('name') ?? '');
   const q = useDebounced(query.trim(), 300);
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ name: params.get('name') ?? '', category: 'sauna' as Category, phone: '', admission_fee: '', opening_hours: '', website: '' });
+  const [form, setForm] = useState({ name: params.get('name') ?? '', category: 'sauna' as Category });
+  const infoDraft = useRef<PlaceInfoDraftHandle | null>(null);
   const [loc, setLoc] = useState<LocationDraft>(emptyDraft());
   const [confirmedNew, setConfirmedNew] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,6 +100,9 @@ export function NewSaunaPage() {
   };
 
   const register = async () => {
+    // 장소 정보 입력값을 먼저 검사합니다(오류가 있으면 장소를 만들지 않음).
+    const info = infoDraft.current ? infoDraft.current.collect() : {};
+    if (info === null) return;
     setBusy(true);
     try {
       const s = await api.createSauna({
@@ -108,13 +115,17 @@ export function NewSaunaPage() {
         latitude: loc.point?.lat ?? null,
         longitude: loc.point?.lng ?? null,
         location_source: loc.point ? loc.source : null,
-        phone: form.phone.trim() || null,
-        website: form.website.trim() || null,
-        opening_hours: form.opening_hours.trim() || null,
-        admission_fee: form.admission_fee.trim() || null,
-        last_verified_at: form.opening_hours.trim() || form.admission_fee.trim() ? new Date().toISOString().slice(0, 10) : null,
       });
-      toast.show(loc.point ? '사우나를 등록했습니다.' : '위치 미확인으로 등록했습니다.');
+      let infoFailed = false;
+      if (Object.keys(info).length) {
+        try {
+          await api.savePlaceInfo(s.id, info);
+        } catch (e) {
+          infoFailed = true;
+          toast.error(new Error(`장소는 등록했지만 장소 정보를 저장하지 못했습니다. 장소 정보 수정에서 다시 입력해 주세요. (${e instanceof Error ? e.message : '오류'})`));
+        }
+      }
+      if (!infoFailed) toast.show(loc.point ? '사우나를 등록했습니다.' : '위치 미확인으로 등록했습니다.');
       await finish(s.id);
     } catch (e) {
       toast.error(e);
@@ -236,24 +247,11 @@ export function NewSaunaPage() {
               </section>
             )}
 
-            {/* 4. 선택 정보 */}
+            {/* 4. 장소 정보(선택) — 장소 정보 관리와 같은 입력 폼 */}
             <section className="space-y-4">
-              <p className="eyebrow">4 · 추가 정보 (선택)</p>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="입장료" htmlFor="ns-fee" optional>
-                  <Input id="ns-fee" value={form.admission_fee} maxLength={300} placeholder="예: 성인 12,000원" onChange={(e) => setForm({ ...form, admission_fee: e.target.value })} />
-                </Field>
-                <Field label="영업시간" htmlFor="ns-hours" optional>
-                  <Input id="ns-hours" value={form.opening_hours} maxLength={300} placeholder="예: 05:30–22:00, 둘째 주 월 휴무" onChange={(e) => setForm({ ...form, opening_hours: e.target.value })} />
-                </Field>
-                <Field label="전화번호" htmlFor="ns-phone" optional>
-                  <Input id="ns-phone" value={form.phone} maxLength={40} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-                </Field>
-                <Field label="홈페이지" htmlFor="ns-web" optional>
-                  <Input id="ns-web" type="url" value={form.website} maxLength={300} onChange={(e) => setForm({ ...form, website: e.target.value })} />
-                </Field>
-              </div>
-              <p className="text-[12px] text-mute">확인한 정보만 입력해 주세요. 비워 둔 항목은 &lsquo;미등록&rsquo;으로 표시됩니다.</p>
+              <p className="eyebrow">4 · 장소 정보 (선택)</p>
+              <p className="text-[12px] text-mute">확인한 정보만 입력해 주세요. 모두 비워 두어도 등록할 수 있고, 나중에 장소 정보 수정에서 채울 수 있습니다. 여기서 입력한 시설·운영시간·요금은 홈의 상세 필터에 바로 쓰입니다.</p>
+              <PlaceInfoDraft category={form.category} handle={infoDraft} />
               <Button variant="primary" size="lg" block disabled={!canRegister} loading={busy} onClick={register} data-testid="register-sauna">
                 {placeId ? '등록하고 위치 확정' : loc.point ? '등록하기' : '위치 미확인으로 등록'}
               </Button>

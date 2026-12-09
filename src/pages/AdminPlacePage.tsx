@@ -9,14 +9,14 @@
  *  - 폼의 요금·메뉴 목록은 화면에 보이는 목록이 전체이므로 replace로 저장합니다(지운 행은 저장 시 삭제, 저장 전 확인).
  *  - JSON은 검증 → 대상 확인 → 변경 전후 비교 → 확인 → 저장 순서이며, 목록은 기본 병합입니다.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, EyeOff, Plus, Trash2 } from 'lucide-react';
 import { api, type SaunaImpact } from '@/lib/api';
 import { useAuth } from '@/stores/auth';
 import { toast } from '@/stores/toast';
-import { OPERATING_LABEL, type Sauna, type SaunaDirectoryRow } from '@/lib/types';
+import { OPERATING_LABEL, type Category, type Sauna, type SaunaDirectoryRow } from '@/lib/types';
 import {
   AMENITIES,
   AVAILABILITY_LABEL,
@@ -37,6 +37,7 @@ import {
   hoursModelToRows,
   rowsToHoursModel,
   validatePayload,
+  UNKNOWN_INFO,
   type Day,
   type HoursModel,
   type HoursScope,
@@ -467,7 +468,21 @@ function BasicForm({ s, admin }: { s: SaunaDirectoryRow; admin: boolean }) {
   const [relocate, setRelocate] = useState(false);
   const [loc, setLoc] = useState<LocationDraft>(emptyDraft(s.address ?? ''));
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const draft = useIsDraft();
+  useDraftCollector('basic', () => ({
+    basic: compact({
+      phone: nn(f.phone),
+      website: nn(f.website),
+      instagram_url: nn(f.instagram_url),
+      reservation_policy: f.reservation_policy,
+      operating_status: f.operating_status,
+      information_notes: nn(f.information_notes),
+      information_source: nn(f.information_source),
+      last_verified_at: nn(f.last_verified_at),
+    }) as PlaceInfoPayload['basic'],
+  }));
   const submit = () => {
+    if (draft) return;
     const basic: PlaceInfoPayload['basic'] = {
       ...(admin ? { name: f.name.trim() } : {}),
       phone: nn(f.phone),
@@ -493,7 +508,7 @@ function BasicForm({ s, admin }: { s: SaunaDirectoryRow; admin: boolean }) {
   };
   return (
     <form className="admin-form" onSubmit={(e) => (e.preventDefault(), submit())}>
-      {!admin ? (
+      {draft ? null : !admin ? (
         <Field label="장소명 · 주소" hint="이름·주소·지도 위치는 관리자(또는 처음 등록한 사람)만 바꿀 수 있습니다. 틀렸다면 상세페이지에서 신고해 주세요.">
           <p className="admin-readonly">
             {s.name} · {[s.address, s.detail_address].filter(Boolean).join(' ') || '주소 미등록'}
@@ -564,7 +579,7 @@ function BasicForm({ s, admin }: { s: SaunaDirectoryRow; admin: boolean }) {
       <Field label="정보 출처" htmlFor="ap-source" optional>
         <Input id="ap-source" value={f.information_source} onChange={set('information_source')} maxLength={300} placeholder="예: 현장 방문, 전화 확인, 공식 홈페이지" />
       </Field>
-      {(s.opening_hours || s.admission_fee) && (
+      {!draft && (s.opening_hours || s.admission_fee) && (
         <Notice title="등록 당시 입력된 텍스트(보존)">
           {s.opening_hours && <p>영업시간: {s.opening_hours}</p>}
           {s.admission_fee && <p>이용요금: {s.admission_fee}</p>}
@@ -576,7 +591,100 @@ function BasicForm({ s, admin }: { s: SaunaDirectoryRow; admin: boolean }) {
   );
 }
 
+// ── 등록 화면용 초안 모드 ─────────────────────────────────────────────────
+// 장소 등록 화면에서 이 파일의 입력 폼을 그대로 씁니다. 초안 모드에서는 탭마다 저장하지 않고,
+// 각 폼이 지금 입력값을 저장 형식(PlaceInfoPayload)으로 돌려주는 함수를 등록해 두었다가 등록 버튼에서 한 번에 모읍니다.
+type Collector = () => PlaceInfoPayload | null; // null = 입력 오류(이미 안내함)
+const DraftCtx = createContext<Map<string, Collector> | null>(null);
+const useIsDraft = () => useContext(DraftCtx) !== null;
+function useDraftCollector(key: string, collect: Collector) {
+  const map = useContext(DraftCtx);
+  const ref = useRef(collect);
+  ref.current = collect;
+  useEffect(() => {
+    if (!map) return;
+    map.set(key, () => ref.current());
+    return () => void map.delete(key);
+  }, [map, key]);
+}
+const DRAFT_ORDER = ['basic', 'status', 'hours', 'prices', 'menus'];
+/** 초안 모드에서 값이 없는 항목(빈 문자열·미확인·빈 목록)은 보내지 않습니다. */
+const compact = <T extends Record<string, unknown>>(o: T) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== 'unknown' && !(Array.isArray(v) && !v.length))) as Partial<T>;
+
+export interface PlaceInfoDraftHandle {
+  /** 입력값을 하나의 저장 형식으로 모읍니다. 입력 오류가 있으면 안내하고 null, 입력이 없으면 빈 객체 */
+  collect(): PlaceInfoPayload | null;
+}
+
+/** 장소 등록 화면의 장소 정보 입력(장소 정보 관리와 같은 폼, 모두 선택 입력) */
+export function PlaceInfoDraft({ category, handle }: { category: Category; handle: MutableRefObject<PlaceInfoDraftHandle | null> }) {
+  const [map] = useState(() => new Map<string, Collector>());
+  const [tab, setTab] = useState<Tab>('basic');
+  const s = useMemo(
+    () => ({ ...UNKNOWN_INFO, id: 'draft', name: '', category, operating_status: 'unknown', closure_rules: [], hours_notes: null }) as unknown as SaunaDirectoryRow,
+    [category],
+  );
+  const info = useMemo<PlaceInfo>(() => ({ hours: [], prices: [], menus: [] }), []);
+  handle.current = {
+    collect() {
+      const out: PlaceInfoPayload = {};
+      for (const key of DRAFT_ORDER) {
+        const fn = map.get(key);
+        if (!fn) continue;
+        const part = fn();
+        if (part === null) {
+          setTab(key as Tab);
+          return null;
+        }
+        for (const [k, v] of Object.entries(part) as [keyof PlaceInfoPayload, unknown][]) {
+          if (k === 'basic') out.basic = { ...out.basic, ...(v as PlaceInfoPayload['basic']) };
+          else (out as Record<string, unknown>)[k] = v;
+        }
+      }
+      if (out.basic && !Object.keys(out.basic).length) delete out.basic;
+      const errors = validatePayload(out);
+      if (errors.length) {
+        toast.error(new Error(errors[0]));
+        return null;
+      }
+      return out;
+    },
+  };
+  return (
+    <DraftCtx.Provider value={map}>
+      <div className="admin-place" data-testid="place-info-draft">
+        <div className="admin-place-tabs no-scrollbar" role="tablist" aria-label="장소 정보 입력">
+          {TABS.filter(([t]) => USER_TABS.includes(t)).map(([t, label]) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} data-testid={`draft-tab-${t}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {/* 탭을 옮겨도 입력값이 남도록 모든 폼을 그려 두고 고른 탭만 보입니다. */}
+        <div className="admin-place-panel">
+          <div hidden={tab !== 'basic'}>
+            <BasicForm s={s} admin={false} />
+          </div>
+          <div hidden={tab !== 'status'}>
+            <StatusForm s={s} />
+          </div>
+          <div hidden={tab !== 'hours'}>
+            <HoursForm s={s} info={info} />
+          </div>
+          <div hidden={tab !== 'prices'}>
+            <PricesForm s={s} info={info} />
+          </div>
+          <div hidden={tab !== 'menus'}>
+            <MenusForm s={s} info={info} />
+          </div>
+        </div>
+      </div>
+    </DraftCtx.Provider>
+  );
+}
+
 function SaveBar({ busy, label = '저장', disabled, extra }: { busy: boolean; label?: string; disabled?: boolean; extra?: React.ReactNode }) {
+  if (useIsDraft()) return null; // 등록 화면에서는 등록 버튼이 한 번에 저장합니다.
   return (
     <div className="admin-save">
       {extra}
@@ -600,10 +708,15 @@ function TriPicker({ k, label, value, onChange }: { k: StatusKey; label: string;
 function StatusForm({ s }: { s: SaunaDirectoryRow }) {
   const { save, busy } = useSave(s.id);
   const [v, setV] = useState<Record<StatusKey, Tri>>(() => Object.fromEntries([...FEATURES, ...AMENITIES].map(([k]) => [k, s[k] ?? 'unknown'])) as Record<StatusKey, Tri>);
-  const info = useQuery({ queryKey: ['placeInfo', s.id], queryFn: () => api.getPlaceInfo(s.id) });
+  const draft = useIsDraft();
+  const info = useQuery({ queryKey: ['placeInfo', s.id], queryFn: () => api.getPlaceInfo(s.id), enabled: !draft });
   const warnings = consistencyWarnings(v, info.data?.menus ?? [], info.data?.prices ?? []).filter((w) => !w.startsWith('대표 요금'));
+  useDraftCollector('status', () => {
+    const known = compact(v) as Partial<Record<StatusKey, Tri>>;
+    return Object.keys(known).length ? { status: known } : {};
+  });
   return (
-    <form className="admin-form" onSubmit={(e) => (e.preventDefault(), void save({ status: v }, '시설·편의 정보를 저장했습니다.'))}>
+    <form className="admin-form" onSubmit={(e) => (e.preventDefault(), !draft && void save({ status: v }, '시설·편의 정보를 저장했습니다.'))}>
       <p className="admin-help">확인된 항목만 바꾸면 됩니다. 미확인 항목은 그대로 두어도 저장됩니다. 대표 유형이나 장소명으로 짐작해 입력하지 마세요.</p>
       <h3>핵심 시설 속성</h3>
       <div className="admin-tris">
@@ -667,7 +780,26 @@ function HoursForm({ s, info }: { s: SaunaDirectoryRow; info: PlaceInfo }) {
   const up = (patch: Partial<HoursModel>) => setModels((x) => ({ ...x, [scope]: { ...x[scope], ...patch } }));
   const upDay = (d: Day, patch: Partial<HoursModel['days'][Day]>) => up({ days: { ...m.days, [d]: { ...m.days[d], ...patch } } });
   const { rows, errors } = useMemo(() => hoursModelToRows(m, scope), [m, scope]);
+  const draft = useIsDraft();
+  useDraftCollector('hours', () => {
+    const scopes: HoursScope[] = [];
+    const all: typeof rows = [];
+    for (const sc of ['main', 'jjimjil', 'restaurant', 'snack_bar'] as HoursScope[]) {
+      if (models[sc].mode === 'unknown') continue;
+      const r = hoursModelToRows(models[sc], sc);
+      if (r.errors.length) {
+        setScope(sc);
+        toast.error(new Error(`${SCOPE_LABEL[sc]}: ${r.errors[0]}`));
+        return null;
+      }
+      scopes.push(sc);
+      all.push(...r.rows);
+    }
+    const basic = compact({ closure_rules: rules, hours_notes: nn(notes) });
+    return { ...(scopes.length ? { hours: { scopes, rows: all } } : {}), ...(Object.keys(basic).length ? { basic } : {}) } as PlaceInfoPayload;
+  });
   const submit = () => {
+    if (draft) return;
     if (errors.length) return toast.error(new Error(errors[0]));
     void save({ hours: { scopes: [scope], rows }, ...(scope === 'main' ? { basic: { closure_rules: rules, hours_notes: nn(notes) } } : {}) }, `${SCOPE_LABEL[scope]}을 저장했습니다.`);
   };
@@ -871,7 +1003,14 @@ function PricesForm({ s, info }: { s: SaunaDirectoryRow; info: PlaceInfo }) {
     return out;
   };
   const removed = info.prices.filter((p) => !rows.some((r) => r.id === p.id));
+  const draft = useIsDraft();
+  useDraftCollector('prices', () => {
+    if (!rows.length) return {};
+    const list = items();
+    return list ? { prices: { mode: 'replace', items: list } } : null;
+  });
   const doSave = () => {
+    if (draft) return;
     const list = items();
     if (list) void save({ prices: { mode: 'replace', items: list } }, '이용 요금을 저장했습니다.');
   };
@@ -974,14 +1113,27 @@ function MenusForm({ s, info }: { s: SaunaDirectoryRow; info: PlaceInfo }) {
   const removed = info.menus.filter((p) => !rows.some((r) => r.id === p.id));
   const parsed = rows.map((r) => parseMoney(r.money));
   const warn = consistencyWarnings(s, rows.map((r, i) => ({ ...r, ...(parsed[i] ?? {}) })), info.prices).filter((w) => !w.startsWith('대표 요금'));
-  const doSave = () => {
+  const menuItems = (): MenuRow[] | null => {
     const bad = parsed.findIndex((p) => !p);
-    if (bad >= 0) return toast.error(new Error(`메뉴 ${bad + 1}: 가격은 숫자 또는 범위(예: 3000-5000)로 입력합니다.`));
-    const items: MenuRow[] = rows.map(({ money: _m, ...r }, i) => {
+    if (bad >= 0) {
+      toast.error(new Error(`메뉴 ${bad + 1}: 가격은 숫자 또는 범위(예: 3000-5000)로 입력합니다.`));
+      return null;
+    }
+    return rows.map(({ money: _m, ...r }, i) => {
       void _m;
       return { ...r, ...parsed[i]!, name: r.name.trim(), unit_label: r.unit_label?.trim() || null, sale_hours: r.sale_hours?.trim() || null, notes: r.notes?.trim() || null, sort_order: i + 1 };
     });
-    void save({ menus: { mode: 'replace', items } }, '먹거리 메뉴를 저장했습니다.');
+  };
+  const draft = useIsDraft();
+  useDraftCollector('menus', () => {
+    if (!rows.length) return {};
+    const items = menuItems();
+    return items ? { menus: { mode: 'replace', items } } : null;
+  });
+  const doSave = () => {
+    if (draft) return;
+    const items = menuItems();
+    if (items) void save({ menus: { mode: 'replace', items } }, '먹거리 메뉴를 저장했습니다.');
   };
   // 엔터로 다음 메뉴 행을 바로 추가해 연속 입력합니다.
   useEffect(() => {
