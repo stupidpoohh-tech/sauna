@@ -294,3 +294,13 @@ a.discover-author:hover span:last-child{color:#24364a;text-decoration:underline}
 .admin-rev-head .text-mute{font-size:12px}
 .admin-rev-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .admin-rev .admin-diff{margin-top:10px;padding-top:10px}
+/* 한탕 도감 비로그인 미리보기 */
+.collection-preview-cta{display:grid;gap:14px;padding:18px;border:1px solid #cfe6f5;border-radius:12px;background:linear-gradient(135deg,#eefaf5,#eef6ff)}
+.collection-preview-cta h2{font-size:17px;font-weight:700;color:#000a14}
+.collection-preview-cta p{word-break:keep-all;margin-top:6px;font-size:14px;line-height:1.6;color:#4a5866}
+.collection-preview-actions{display:flex;flex-wrap:wrap;gap:8px}
+.collection-preview-label{word-break:keep-all;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;font-size:13px;color:#6b7785}
+.collection-preview-label>span:first-child{padding:2px 8px;border-radius:999px;background:#000a14;color:#fff;font-size:11px;font-weight:650}
+.collection-preview-label b{color:#000a14}
+.collection-preview-grid{opacity:.82;pointer-events:none;user-select:none}
+@media (min-width:1024px){.collection-preview-cta{grid-template-columns:1fr auto;align-items:center;padding:22px 26px}}

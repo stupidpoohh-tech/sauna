@@ -3,12 +3,12 @@
  * - Built assets (/assets/*, hashed) : cache first.
  * - Never caches API traffic (Supabase, /api/address/*, map tiles) — personal data stays network-only.
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL = `sauna-atlas-shell-${VERSION}`;
 const ASSETS = `sauna-atlas-assets-${VERSION}`;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest', '/icons/hot-spring.svg'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

@@ -19,6 +19,7 @@ import { categoryLabel } from '@/components/SaunaBits';
 import { Button, ButtonLink, Chip, ConfirmDialog, EmptyState, ErrorState, Field, Input, LoadingBlock, PageHeader, Segmented, Select, Sheet, Textarea } from '@/components/ui';
 import { toast } from '@/stores/toast';
 import { cn } from '@/lib/cn';
+import { useAuth } from '@/stores/auth';
 
 type Tab = 'visited' | 'wishlist' | 'plans';
 
@@ -433,4 +434,81 @@ function PlansTab() {
       <Chip className="hidden">.</Chip>
     </>
   );
+}
+
+// ── 비로그인 미리보기 ──────────────────────────────────────────────────────
+/** 화면 구성을 보여 주기 위한 예시 카드입니다. 실제 장소·기록이 아니며 서버에 저장되지 않습니다. */
+const SAMPLE_CARDS: { no: number; name: string; region: string; category: Category; count: number; rating: number | null }[] = [
+  { no: 1, name: '동네 목욕탕', region: '서울 마포구', category: 'bathhouse', count: 12, rating: 4.5 },
+  { no: 2, name: '숲속 한증막', region: '경기 양평군', category: 'hanjeungmak', count: 5, rating: 5 },
+  { no: 3, name: '바닷가 온천', region: '부산 해운대구', category: 'hot_spring', count: 3, rating: 4 },
+  { no: 4, name: '골목 사우나', region: '서울 종로구', category: 'sauna', count: 2, rating: 3.5 },
+  { no: 5, name: '대형 찜질방', region: '인천 연수구', category: 'jjimjilbang', count: 1, rating: null },
+  { no: 6, name: '프라이빗 사우나', region: '제주 제주시', category: 'private_sauna', count: 1, rating: 4 },
+];
+
+export function CollectionPreview() {
+  const location = useLocation();
+  const next = encodeURIComponent(location.pathname + location.search);
+  const total = SAMPLE_CARDS.reduce((n, s) => n + s.count, 0);
+  return (
+    <div className="mx-auto max-w-6xl pb-10" data-testid="collection-preview">
+      <PageHeader eyebrow="방문한 목욕탕 수집" title="한탕 도감" />
+      <section className="collection-preview-cta mx-5 lg:mx-8" aria-label="로그인 안내">
+        <div>
+          <h2>다녀온 목욕탕이 도감처럼 쌓입니다</h2>
+          <p>
+            한탕을 기록하면 처음 간 순서대로 번호가 붙은 카드가 모입니다. 로그인하면 나의 도감과 함께 누적 한탕 횟수, 지역·유형별 기록, 나의 평점 같은
+            방문 통계를 볼 수 있습니다.
+          </p>
+        </div>
+        <div className="collection-preview-actions">
+          <ButtonLink to={`/auth/login?next=${next}`} variant="primary">로그인하고 내 도감 보기</ButtonLink>
+          <ButtonLink to={`/auth/signup?next=${next}`} variant="ghost">회원가입</ButtonLink>
+        </div>
+      </section>
+      <div className="px-5 pt-5 lg:px-8">
+        <p className="collection-preview-label">
+          <span>예시 화면</span>
+          <span>
+            실제 기록이 아닌 예시입니다 · 수집한 탕 <b className="num">{SAMPLE_CARDS.length}</b>곳 · 누적 한탕 <b className="num">{total}</b>회
+          </span>
+        </p>
+        <ul className="dex-grid collection-preview-grid" aria-label="예시 도감 카드">
+          {SAMPLE_CARDS.map((s) => (
+            <li key={s.no}>
+              <div className="dex-card" data-testid="collection-preview-card">
+                <div className={'dex-card-art type-' + s.category}>
+                  <PlaceTypeArtwork category={s.category} size={88} />
+                </div>
+                <span className="dex-no num">No.{String(s.no).padStart(3, '0')}</span>
+                <span className="dex-stamp" aria-hidden="true">
+                  한탕
+                  <br />
+                  완료
+                </span>
+                <div className="dex-card-body">
+                  <h3>{s.name}</h3>
+                  <p>
+                    {s.region} · {CATEGORY_LABEL[s.category]}
+                  </p>
+                  <div className="dex-card-foot">
+                    <span className="num">{s.count}회 한탕</span>
+                    <RatingMarks value={s.rating} size={13} />
+                  </div>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+/** /my/collection: 로그인 전에는 예시 화면과 로그인 안내를, 로그인 후에는 나의 도감을 보여 줍니다. */
+export function CollectionEntry() {
+  const { user, ready } = useAuth();
+  if (!ready) return <LoadingBlock className="h-full" />;
+  return user ? <CollectionPage /> : <CollectionPreview />;
 }

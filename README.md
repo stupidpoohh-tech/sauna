@@ -43,7 +43,7 @@ npm run dev
 | `npm run test` | 단위 테스트 (가져오기 파서·통계·평면도 기하/연산/JSON·에디터 이력) |
 | `npm run test:db` | PostgreSQL RLS/RPC 통합 테스트 (`bash tests/db/reset.sh` 선행) |
 | `npm run test:e2e` | 프로덕션 빌드를 띄워 브라우저 E2E 실행 (`npm run build` 선행) |
-| `node scripts/gen-icons.mjs` | `public/icons/icon.svg`로 PWA PNG 아이콘 생성 |
+| `node scripts/gen-icons.mjs` | `public/icons/hot-spring.svg`(열탕 아이콘)로 홈 화면·PWA PNG 아이콘 생성 |
 
 ## 기술 구성
 
