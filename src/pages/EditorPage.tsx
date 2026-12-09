@@ -184,7 +184,7 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
   const floorLabel = [meta.floor, zoneLabel(meta.zone)].filter(Boolean).join(' · ');
 
   return (
-    <div className="flex h-dvh flex-col bg-paper" data-testid="editor">
+    <div className="editor-workspace flex h-dvh flex-col bg-paper" data-testid="editor">
       {/* top bar */}
       <header className="safe-top flex items-center gap-1 border-b border-line bg-surface px-1.5 py-1">
         <IconButton label="뒤로가기" onClick={() => navigate(backTo)}>
@@ -241,7 +241,7 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
       </div>
 
       {draft && (
-        <div className="border-b border-wood bg-[#faf5ec] px-3 py-2 text-[13px] text-[#6b5638]">
+        <div className="editor-draft border-b border-wood bg-[#faf5ec] px-3 py-2 text-[13px] text-[#6b5638]">
           저장되지 않은 변경사항이 이 기기에 남아 있습니다 ({new Date(draft.at).toLocaleString('ko-KR')}).
           <span className="ml-2 inline-flex gap-2">
             <button
@@ -269,8 +269,8 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1">
+      <div className="editor-workbench flex min-h-0 flex-1">
+        <div className="editor-stage relative min-w-0 flex-1">
           <EditorCanvas ref={canvas} />
           <div className="absolute top-2 left-2 flex flex-col overflow-hidden rounded-md border border-line bg-surface/95 shadow-float">
             <IconButton label={snapOn ? '격자 스냅 끄기' : '격자 스냅 켜기'} active={snapOn} onClick={() => st.getState().setSnap(!snapOn)}>
@@ -282,7 +282,7 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
           </div>
           {objectCount === 0 && !armed && (
             <div className="pointer-events-none absolute inset-x-0 top-1/3 mx-auto max-w-xs text-center text-[13px] leading-relaxed text-mute">
-              아래 팔레트에서 시설을 끌어 놓거나,
+              팔레트에서 시설을 끌어 놓거나,
               <br />
               시설을 누른 뒤 원하는 위치를 탭하세요.
             </div>
@@ -296,7 +296,7 @@ function Editor({ plan, siblings, place, draft, onDraftHandled }: { plan: FloorP
       </div>
 
       {/* bottom: armed hint / inspector (mobile) / palette */}
-      <div className="safe-bottom border-t border-line bg-surface">
+      <div className="editor-library safe-bottom border-t border-line bg-surface">
         {armedDef && (
           <div className="flex items-center gap-2 border-b border-line bg-pine-soft/60 px-3 py-2 text-[13px]" data-testid="armed-hint">
             <Grid3x3 className="size-4 text-pine" />

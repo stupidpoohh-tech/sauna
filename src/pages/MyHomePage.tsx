@@ -42,6 +42,10 @@ export function MyHomePage() {
       <header className="my-top">
         <h1>MY</h1>
       </header>
+
+
+      <div className="my-grid">
+        <div className="my-identity">
       <section className="my-profile" aria-label="나의 프로필" data-testid="my-profile">
         <ProfileAvatar avatarKey={p?.avatar_key} size={56} />
         <div className="min-w-0">
@@ -52,9 +56,6 @@ export function MyHomePage() {
           프로필 편집
         </Link>
       </section>
-
-      <div className="my-grid">
-        <div>
           <MyBathTicket totals={totals} />
           <nav className="my-shortcuts" aria-label="나의 계획과 도면">
             <Link to="/my/wishlist">

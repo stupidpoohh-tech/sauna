@@ -5,7 +5,7 @@
 import '@/home.css';
 import { House } from 'lucide-react';
 import { HomeHeader } from '@/components/layout/AppShell';
-import { BathhouseExplorer, GlobalSearch } from '@/components/home/BathhouseExplorer';
+import { BathhouseExplorer } from '@/components/home/BathhouseExplorer';
 
 export function HomePage() {
   return (
@@ -25,7 +25,6 @@ export function HomePage() {
           </p>
         </div>
       </section>
-      <GlobalSearch />
       <BathhouseExplorer />
       <footer className="creator-footer">
         <a href="https://dada-town.com/" target="_blank" rel="noopener noreferrer">

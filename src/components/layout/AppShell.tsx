@@ -28,7 +28,7 @@ export const MAIN_NAV = [
 ];
 
 /** PC 순서: 홈 · 탕방 · 한탕 도감 · 한탕 완료(기록 버튼) · MY */
-const PC_NAV = [MAIN_NAV[0], MAIN_NAV[1], MAIN_NAV[3], MAIN_NAV[2], MAIN_NAV[4]];
+const PC_NAV = [MAIN_NAV[0], MAIN_NAV[1], MAIN_NAV[3], MAIN_NAV[4], MAIN_NAV[2]];
 
 /** 도감 영역(도감·개인 지도)은 도감 탭, 나머지 /my 하위와 공개 프로필 편집은 MY 탭 */
 function activeTab(pathname: string): string {
@@ -41,7 +41,14 @@ function activeTab(pathname: string): string {
 }
 
 export function HomeHeader() {
-  return <header className="home-header"><NavLink className="home-logo" to="/" aria-label="한탕주의보 홈"><Logo/></NavLink><nav className="home-global-nav" aria-label="주 메뉴">{PC_NAV.map(n=><NavLink key={n.to} to={n.to} end={n.end} className={()=>activeTab(location.pathname)===n.to?'active':''}>{n.label}</NavLink>)}</nav></header>;
+  return <header className="home-header"><NavLink className="home-logo" to="/" aria-label="한탕주의보 홈"><Logo /></NavLink></header>;
+}
+
+function desktopLayout(path: string) {
+  if (path.startsWith('/admin')) return 'workspace';
+  if (/^\/(auth|visits)\//.test(path) || /^\/my\/(settings|profile|privacy|import)$/.test(path) || path === '/saunas/new' || path === '/editor/new') return 'form';
+  if (path === '/' || path === '/discover' || path.startsWith('/users/') || path === '/my/collection' || path === '/my/map') return 'wide';
+  return 'standard';
 }
 
 function useIsAdmin() {
@@ -65,52 +72,31 @@ export function AppShell() {
   const current = activeTab(location.pathname);
 
   return (
-    <div className="flex h-dvh flex-col lg:flex-row">
-      {/* desktop sidebar */}
-      {location.pathname !== '/' && <aside className={cn((location.pathname === '/' || /^\/(my|explore)\/saunas\/[^/]+$/.test(location.pathname)) && 'home-sidebar', 'hidden w-60 shrink-0 flex-col border-r border-line bg-surface lg:flex')}>
-        <div className="px-5 pt-6 pb-5">
-          <NavLink to="/" aria-label="한탕주의보 홈">
-            <Logo />
-          </NavLink>
-          <p className="mt-2 text-[12px] leading-relaxed text-mute">건전한 한탕주의를 지향합니다.</p>
-        </div>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="주 메뉴">
-          {PC_NAV.map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.end}
-              aria-current={!n.primary && current === n.to ? 'page' : undefined}
-              className={() =>
-                cn(
-                  'flex h-10 items-center gap-3 rounded-md px-3 text-[14px]',
-                  n.primary ? 'my-2 bg-danger font-medium text-white hover:bg-pine-deep' : current === n.to ? 'bg-pine-soft font-medium text-pine-deep' : 'text-ink hover:bg-ink/5',
-                )
-              }
-            >
-              <n.icon className="size-[18px]" strokeWidth={1.75} />
-              {n.primary ? '한탕 완료' : n.label}
-            </NavLink>
-          ))}
-          {isAdmin && (<div className="mt-4 border-t border-line pt-3">
-            {(
-              <NavLink to="/admin/reports" className={({ isActive }) => cn('flex h-9 items-center gap-3 rounded-md px-3 text-[13px]', isActive ? 'bg-pine-soft font-medium text-pine-deep' : 'text-mute hover:bg-ink/5 hover:text-ink')}>
-                <Shield className="size-4" strokeWidth={1.75} /> 신고 관리
+    <div className="app-shell flex h-dvh flex-col">
+      <header className="desktop-header">
+        <div className="desktop-header-inner">
+          <NavLink to="/" aria-label="한탕주의보 홈"><Logo /></NavLink>
+          <nav aria-label="주 메뉴">
+            {PC_NAV.map((n) => (
+              <NavLink key={n.to} to={n.to} end={n.end}
+                aria-current={!n.primary && current === n.to ? 'page' : undefined}
+                className={() => cn(n.primary ? 'desktop-record' : current === n.to && 'active')}>
+                {n.primary && <Plus size={18} aria-hidden />}
+                {n.label}
               </NavLink>
-            )}
-            <NavLink to="/admin/places" className={({ isActive }) => cn('flex h-9 items-center gap-3 rounded-md px-3 text-[13px]', isActive ? 'bg-pine-soft font-medium text-pine-deep' : 'text-mute hover:bg-ink/5 hover:text-ink')}>
-              <Shield className="size-4" strokeWidth={1.75} /> 장소 정보 관리
-            </NavLink>
-          </div>)}
-        </nav>
-        <div className="border-t border-line px-5 py-3 text-[12px] text-mute">
-          {config.mode === 'local' ? '로컬 체험 모드' : user ? user.email : <NavLink to="/auth/login" className="text-pine">로그인</NavLink>}
+            ))}
+          </nav>
+          {isAdmin && <details className="desktop-admin">
+            <summary aria-label="관리자 메뉴"><Shield size={18} /> 관리</summary>
+            <div><NavLink to="/admin/places">장소 정보 관리</NavLink><NavLink to="/admin/reports">신고 관리</NavLink></div>
+          </details>}
+          {!user && config.mode !== 'local' && <NavLink className="desktop-login" to="/auth/login">로그인</NavLink>}
         </div>
-      </aside>}
+      </header>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <ModeBanner />
-        <main className="min-h-0 flex-1 overflow-y-auto" id="main">
+        <main className="app-main min-h-0 flex-1 overflow-y-auto" data-layout={desktopLayout(location.pathname)} id="main">
           <Outlet />
         </main>
       </div>
