@@ -6,6 +6,8 @@ import './index.css';
 import './social.css';
 import { HomePage } from '@/pages/HomePage';
 import { apiOrNull } from '@/lib/api';
+import { trackPage } from '@/lib/analytics/tracker';
+import { routePattern } from '@/lib/analytics/route';
 import { useAuth } from '@/stores/auth';
 import { AppShell } from '@/components/layout/AppShell';
 import { RequireAuth } from '@/components/layout/RequireAuth';
@@ -35,6 +37,7 @@ import { NotFoundPage, SetupRequiredPage } from '@/pages/MiscPages';
 import './desktop.css';
 
 const EditorPage = lazy(() => import('@/pages/EditorPage').then((m) => ({ default: m.EditorPage })));
+const AdminAnalyticsPage = lazy(() => import('@/pages/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })));
 const StatisticsPage = lazy(() => import('@/pages/StatisticsPage').then((m) => ({ default: m.StatisticsPage })));
 
 const queryClient = new QueryClient({
@@ -81,10 +84,21 @@ function ExploreRedirect() {
 const lazyPage = (node: ReactNode) => <Suspense fallback={<LoadingBlock className="h-full" />}>{node}</Suspense>;
 const auth = (node: ReactNode) => <RequireAuth>{node}</RequireAuth>;
 
+/** 화면 이동마다 화면 패턴 1건(page_view). 주소의 ID·쿼리는 남기지 않습니다. */
+function PageTracker() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const route = routePattern(pathname);
+    if (route) trackPage(route);
+  }, [pathname]);
+  return null;
+}
+
 function Root() {
   return (
     <>
       <ScrollRestoration />
+      <PageTracker />
       <Outlet />
     </>
   );
@@ -129,6 +143,7 @@ const router = createBrowserRouter([
           { path: '/saunas/new', element: auth(<NewSaunaPage />) },
           { path: '/admin/illustrations', element: auth(<AdminIllustrations />) },
           { path: '/admin/reports', element: auth(<AdminReportsPage />) },
+          { path: '/admin/analytics', element: auth(lazyPage(<AdminAnalyticsPage />)) },
           { path: '/admin/places', element: auth(<AdminPlacesPage />) },
           { path: '/admin/places/:saunaId', element: auth(<AdminPlacePage />) },
           { path: '*', element: <NotFoundPage /> },

@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, House, LogOut, MapPinned, Upload } from 'lucide-react';
+import { Download, House, LogOut, MapPinned, Send, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
 import { config } from '@/lib/config';
 import { useMyAtlas } from '@/hooks/useAtlas';
 import { useAuth } from '@/stores/auth';
 import { toast } from '@/stores/toast';
 import { CATEGORY_LABEL } from '@/lib/types';
-import { Button, ButtonLink, ConfirmDialog, Field, Input, LoadingBlock, Notice, PageHeader } from '@/components/ui';
+import { Button, ButtonLink, ConfirmDialog, Field, Input, LoadingBlock, Notice, PageHeader, Segmented, Textarea } from '@/components/ui';
+import { FEEDBACK_CATEGORY_LABEL, type FeedbackCategory } from '@/lib/analytics/types';
 
 function download(name: string, mime: string, body: string) {
   const blob = new Blob([body], { type: mime });
@@ -141,8 +142,11 @@ export function SettingsPage() {
           <li>방문 기록, 메모, 금액, 만족도, 한탕 계획은 나만 볼 수 있습니다.</li>
           <li>평면도는 직접 ‘공개’한 경우에만 공개 스냅샷이 만들어지며, 개인 메모와 만족도는 포함되지 않습니다.</li>
           <li>사진은 업로드하거나 저장하지 않습니다.</li>
+          <li>서비스 개선을 위해 화면 이동과 기능 사용 횟수를 계정과 연결하지 않고 집계합니다. 검색어, 메모, 기록 내용, 금액, 평점은 집계에 포함하지 않습니다.</li>
         </ul>
       </section>
+
+      <FeedbackSection />
 
       <section className="py-6">
         <div className="flex flex-wrap gap-2">
@@ -177,5 +181,51 @@ export function SettingsPage() {
         onConfirm={() => deleteText.trim() === '삭제' && deleteAccount()}
       />
     </div>
+  );
+}
+
+const FEEDBACK_MAX = 1000;
+
+/** 개발자에게 하고 싶은 말: 관리자 분석 대시보드의 "받은 의견"에서 확인합니다. */
+function FeedbackSection() {
+  const [category, setCategory] = useState<FeedbackCategory>('idea');
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const text = message.trim();
+
+  const send = async () => {
+    setSending(true);
+    try {
+      await api.sendFeedback(category, text);
+      setMessage('');
+      setSent(true);
+      toast.show('보내 주셔서 감사합니다. 개발자가 확인합니다.');
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="border-b border-line py-6" data-testid="feedback-section">
+      <h2 className="mb-1 text-[15px] font-semibold">개발자에게 하고 싶은 말</h2>
+      <p className="mb-3 text-[13px] text-mute">기능 제안, 오류, 응원 모두 좋습니다. 보낸 내용은 관리자만 볼 수 있으며, 답장은 드리지 못할 수 있습니다.</p>
+      <Segmented size="sm" ariaLabel="종류" value={category} onChange={setCategory}
+        options={(Object.keys(FEEDBACK_CATEGORY_LABEL) as FeedbackCategory[]).map((k) => ({ value: k, label: FEEDBACK_CATEGORY_LABEL[k] }))} />
+      <div className="mt-3">
+        <Field label="내용" htmlFor="feedback-message" hint={`${text.length}/${FEEDBACK_MAX}자 · 하루 5건까지`}>
+          <Textarea id="feedback-message" rows={4} maxLength={FEEDBACK_MAX} value={message} placeholder="한탕주의보에 바라는 점을 적어 주세요."
+            onChange={(e) => (setMessage(e.target.value), setSent(false))} data-testid="feedback-message" />
+        </Field>
+      </div>
+      <div className="mt-2 flex items-center gap-3">
+        <Button onClick={send} loading={sending} disabled={text.length < 2} data-testid="feedback-send">
+          <Send className="size-4" /> 보내기
+        </Button>
+        {sent && <span className="text-[13px] text-pine" role="status">보냈습니다.</span>}
+      </div>
+    </section>
   );
 }

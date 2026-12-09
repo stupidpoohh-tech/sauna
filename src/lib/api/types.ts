@@ -20,6 +20,7 @@ import type {
   Category,
 } from '../types';
 import type { PlanData } from '../floorplan/types';
+import type { AnalyticsEventInput, AnalyticsReport, FeedbackCategory, FeedbackRow, FeedbackStatus } from '../analytics/types';
 import type { AmenityKey, FeatureKey, PlaceInfo, PlaceInfoPayload, PlaceRevision, PriceBand, SaveResult } from '../placeInfo';
 import type { DiscoverMetric, DiscoverReview, DiscoverSauna, DiscoverSaunaQuery, PublicReviewQuery, MyProfile, MyReview, Paged, PrivacySettings, ProfilePatch, ProfilePlace, ProfilePlan, ProfileReview, ProfileSearchRow, PublicProfile, PublicReview, ReviewInput, ReviewSort, SaunaOrder } from '../social';
 
@@ -173,6 +174,17 @@ export interface AtlasApi {
   listSuggestions(): Promise<Suggestion[]>;
   adminReportTarget(type: 'profile' | 'review', id: string): Promise<Record<string, unknown> | null>;
   resolveSuggestion(id: string, accept: boolean): Promise<void>;
+
+  // 사용 분석·개발자에게 하고 싶은 말
+  /** 분석 이벤트 묶음 전송. 실패해도 호출한 쪽에 영향을 주지 않도록 수집기가 오류를 삼킵니다. */
+  trackEvents(batch: AnalyticsEventInput[], opts: { keepalive: boolean }): Promise<void>;
+  /** 관리자: 기간 집계(한국 시간 날짜, 양 끝 포함) */
+  analyticsReport(from: string, to: string): Promise<AnalyticsReport>;
+  /** 로그인 사용자: 개발자에게 하고 싶은 말 보내기(하루 5건) */
+  sendFeedback(category: FeedbackCategory, message: string): Promise<void>;
+  /** 관리자: 받은 글 목록(최신순) */
+  listFeedback(status: FeedbackStatus | null): Promise<FeedbackRow[]>;
+  setFeedbackStatus(id: string, status: FeedbackStatus): Promise<void>;
 }
 
 export class ApiError extends Error {

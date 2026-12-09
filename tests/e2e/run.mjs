@@ -1268,6 +1268,53 @@ await scenario('장소 정보 변경 이력·되돌리기, 지도 이름표, 모
   await page.setViewportSize({ width: 390, height: 844 });
 });
 
+// ── 사용 분석·개발자에게 하고 싶은 말 ─────────────────────────────────────
+await scenario('사용 분석 수집(민감 정보 제외)·관리자 대시보드·개발자에게 하고 싶은 말', async () => {
+  const AKEY = 'sauna-atlas:local:analytics';
+  await page.evaluate((k) => localStorage.removeItem(k), AKEY);
+  const SECRET = '비밀메모XYZ';
+  const QUERY = '라성검색어';
+  await go('/');
+  await page.fill('.home-search input', QUERY);
+  await page.waitForTimeout(500);
+  await go('/visits/new');
+  await page.fill('[data-testid="place-search"]', '라성');
+  await page.getByRole('button', { name: /라성사우나/ }).first().click();
+  await page.fill('#v-date', '2026-12-06');
+  await page.locator('button[aria-expanded]').filter({ hasText: '상세 입력' }).first().click();
+  await page.fill('#v-memo', SECRET);
+  await page.click('[data-testid="save-visit"]');
+  await page.waitForTimeout(300);
+  await go('/my/settings');
+  await page.fill('[data-testid="feedback-message"]', '지도에서 바로 길찾기가 되면 좋겠습니다.');
+  await page.click('[data-testid="feedback-send"]');
+  await page.waitForSelector('[data-testid="feedback-section"] [role="status"]');
+  // 수집기는 3초마다 모아 보냅니다.
+  await page.waitForFunction((k) => (localStorage.getItem(k) ?? '').includes('feedback_submit'), AKEY, { timeout: 8000 });
+  const raw = await page.evaluate((k) => localStorage.getItem(k), AKEY);
+  const events = JSON.parse(raw);
+  const names = events.map((e) => e.name);
+  checkTrue('화면 보기·검색·기록·의견 이벤트 수집', ['page_view', 'search', 'visit_create', 'feedback_submit'].every((n) => names.includes(n)), names);
+  checkTrue('메모·검색어·장소 ID·이메일 미수집', !raw.includes(SECRET) && !raw.includes(QUERY) && !raw.includes('라성') && !/@/.test(raw), raw.slice(0, 300));
+  checkTrue('화면은 패턴만(실제 ID 없음)', events.filter((e) => e.route).every((e) => /^\/[a-z0-9/:_-]*$/.test(e.route) && !/[0-9a-f]{8}-[0-9a-f]{4}/.test(e.route)), events.map((e) => e.route));
+
+  await go('/admin/analytics');
+  await page.waitForSelector('[data-testid="analytics-overview"]');
+  checkTrue('방문자 지표 표시', Number((await statValue('kpi-visitors')).replace(/,/g, '')) >= 1, await statValue('kpi-visitors'));
+  const pages = await text('[data-testid="analytics-pages"]');
+  checkTrue('화면별 표에 홈·기록·설정', /홈\(전국한탕\)/.test(pages) && /한탕 완료 기록/.test(pages) && /설정/.test(pages), pages.slice(0, 200));
+  const features = await text('[data-testid="analytics-features"]');
+  checkTrue('기능별 표에 검색·기록·의견', /검색/.test(features) && /한탕 완료 기록/.test(features) && /개발자에게 한마디/.test(features), features.slice(0, 200));
+  checkTrue('전환·재방문 영역 표시', (await page.locator('[data-testid="analytics-funnels"]').count()) === 1 && (await page.locator('[data-testid="analytics-retention"]').count()) === 1, null);
+  await shot('admin-analytics-390');
+  await page.getByRole('radio', { name: '받은 의견' }).click();
+  await page.waitForSelector('[data-testid="feedback-list"]');
+  checkTrue('받은 의견에 보낸 글 표시', /길찾기/.test(await text('[data-testid="feedback-list"]')), null);
+  await page.getByRole('button', { name: '처리 완료' }).first().click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="feedback-list"]'));
+  check('처리 완료 후 새 글 목록에서 빠짐', await page.locator('[data-testid="feedback-list"]').count(), 0);
+});
+
 await scenario('주요 화면 반응형 레이아웃', async () => {
   for (const w of [360, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width: w, height: w > 1000 ? 900 : 844 });

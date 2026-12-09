@@ -89,7 +89,7 @@ export function AppShell() {
           </nav>
           {isAdmin && <details className="desktop-admin">
             <summary aria-label="관리자 메뉴"><Shield size={18} /> 관리</summary>
-            <div><NavLink to="/admin/places">장소 정보 관리</NavLink><NavLink to="/admin/reports">신고 관리</NavLink></div>
+            <div><NavLink to="/admin/places">장소 정보 관리</NavLink><NavLink to="/admin/reports">신고 관리</NavLink><NavLink to="/admin/analytics">분석 대시보드</NavLink></div>
           </details>}
           {!user && config.mode !== 'local' && <NavLink className="desktop-login" to="/auth/login">로그인</NavLink>}
         </div>

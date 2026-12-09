@@ -25,10 +25,15 @@ import type {
 } from '../types';
 import { DEFAULT_PRIVACY, DISCOVERY_MIN, REVIEW_MAX, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type PublicReview, type AvatarKey, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type PublicProfile, type ReviewInput, type ReviewSort, USERNAME_RE } from '../social';
 import { UNKNOWN_INFO, bathPriceOf, is24h, mergeMenus, mergePrices, openAt, priceBandOf, validatePayload, type PlaceInfo, type PlaceInfoPayload, type PlaceRevision, type PlaceSnapshot, type SaveResult, type StatusKey } from '../placeInfo';
+import { computeReport, type StoredEvent } from '../analytics/report';
+import { ROUTE_LABEL } from '../analytics/route';
+import { EVENT_NAMES, type AnalyticsEventInput, type FeedbackCategory, type FeedbackRow, type FeedbackStatus } from '../analytics/types';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
 const KEY = 'sauna-atlas:local:v1';
 const FAIL_KEY = 'sauna-atlas:local:fail-writes'; // test hook: simulate failing writes
+/** 로컬 체험 모드의 분석 이벤트(이 브라우저에만 저장, 최근 5000건) */
+export const LOCAL_ANALYTICS_KEY = 'sauna-atlas:local:analytics';
 const LOCAL_USER: SessionUser = { id: '00000000-0000-4000-8000-000000000001', email: null };
 
 interface Like {
@@ -76,6 +81,8 @@ interface Db {
   info?: Record<string, PlaceInfo>;
   /** 장소 정보 변경 기록(서버 place_info_revisions) */
   revisions?: (PlaceRevision & { sauna_id: string })[];
+  /** 개발자에게 하고 싶은 말(서버 developer_feedback) */
+  feedback?: (Omit<FeedbackRow, 'display_name'>)[];
 }
 
 /** 서버 place_info_snapshot의 columns와 같은 열 */
@@ -1314,6 +1321,53 @@ export class LocalApi implements AtlasApi {
         }
       }
       s.status = accept ? 'accepted' : 'rejected';
+    });
+  }
+
+  // ── 사용 분석·개발자에게 하고 싶은 말 ────────────────────────────────────
+  private readEvents(): StoredEvent[] {
+    try {
+      return JSON.parse(localStorage.getItem(LOCAL_ANALYTICS_KEY) ?? '[]') as StoredEvent[];
+    } catch {
+      return [];
+    }
+  }
+  async trackEvents(batch: AnalyticsEventInput[]) {
+    const at = now();
+    // 서버와 같은 허용 목록 검사(이름·화면 패턴). 속성은 수집기가 이미 걸러 보냅니다.
+    const ok = batch.filter((e) => (EVENT_NAMES as readonly string[]).includes(e.name) && (e.route === null || Object.hasOwn(ROUTE_LABEL, e.route)));
+    const list = [...this.readEvents(), ...ok.map((e) => ({ ...e, occurred_at: at, authed: true }))].slice(-5000);
+    try {
+      localStorage.setItem(LOCAL_ANALYTICS_KEY, JSON.stringify(list));
+    } catch {
+      /* 저장 공간 부족: 분석만 건너뜁니다 */
+    }
+  }
+  async analyticsReport(from: string, to: string) {
+    return computeReport(this.readEvents(), from, to);
+  }
+  async sendFeedback(category: FeedbackCategory, message: string) {
+    const text = message.trim();
+    if (text.length < 2 || text.length > 1000) throw new ApiError('입력값을 확인해 주세요.', 'validation');
+    await this.write((db) => {
+      const list = (db.feedback ??= []);
+      if (list.filter((f) => Date.parse(f.created_at) > Date.now() - 86_400_000).length >= 5) throw new ApiError('하루에 5건까지 보낼 수 있습니다. 내일 다시 보내 주세요.', 'validation');
+      list.push({ id: uuid(), category, message: text, status: 'new', created_at: now() });
+    });
+  }
+  async listFeedback(status: FeedbackStatus | null) {
+    return this.query((db) =>
+      (db.feedback ?? [])
+        .filter((f) => !status || f.status === status)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((f): FeedbackRow => ({ ...f, display_name: db.profile.display_name })),
+    );
+  }
+  async setFeedbackStatus(id: string, status: FeedbackStatus) {
+    await this.write((db) => {
+      const f = (db.feedback ?? []).find((x) => x.id === id);
+      if (!f) throw new ApiError('글을 찾을 수 없습니다.', 'not_found');
+      f.status = status;
     });
   }
 }

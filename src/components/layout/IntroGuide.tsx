@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { track } from '@/lib/analytics/tracker';
 
 /** "이 안내를 확인했습니다"를 체크하면 이 브라우저에 저장되어 다시 띄우지 않습니다. */
 export const INTRO_SEEN_KEY = 'sauna-atlas:intro-seen:v1';
@@ -37,6 +38,7 @@ export function IntroGuide() {
   const confirm = () => {
     setChecked(true);
     write(() => localStorage, INTRO_SEEN_KEY);
+    track('intro_confirm');
     window.setTimeout(() => setOpen(false), 350);
   };
 

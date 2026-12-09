@@ -5,6 +5,7 @@ import type { FloorPlan, Publication, Report, Sauna, SaunaDirectoryRow, Suggesti
 import { DEFAULT_PRIVACY, type DiscoverMetric, type DiscoverReview, type DiscoverSauna, type DiscoverSaunaQuery, type PublicReviewQuery, type MyProfile, type MyReview, type PrivacySettings, type ProfilePatch, type ProfilePlace, type ProfilePlan, type ProfileReview, type ProfileSearchRow, type PublicProfile, type PublicReview, type ReviewInput, type ReviewSort } from '../social';
 import { ApiError, type AtlasApi, type CandidateAddress, type MyData, type SessionUser } from './types';
 
+import type { AnalyticsEventInput, AnalyticsReport, FeedbackCategory, FeedbackRow, FeedbackStatus } from '../analytics/types';
 import type { HoursRow, MenuRow, PlaceInfoPayload, PlaceRevision, PriceRow, SaveResult } from '../placeInfo';
 
 function toApiError(e: PostgrestError | { message: string; code?: string; status?: number } | null): ApiError {
@@ -59,6 +60,8 @@ export class SupabaseApi implements AtlasApi {
   readonly mode = 'supabase' as const;
   private sb: SupabaseClient;
   private cachedUser: SessionUser | null = null;
+  /** 분석 전송용(화면을 떠날 때 기다리지 않고 바로 보내야 하므로 동기 값으로 보관) */
+  private accessToken: string | null = null;
 
   constructor() {
     this.sb = createClient(config.supabaseUrl, config.supabaseAnonKey, {
@@ -83,6 +86,7 @@ export class SupabaseApi implements AtlasApi {
   async getUser(): Promise<SessionUser | null> {
     const { data } = await this.sb.auth.getSession();
     const u = data.session?.user;
+    this.accessToken = data.session?.access_token ?? null;
     this.cachedUser = u ? { id: u.id, email: u.email ?? null } : null;
     return this.cachedUser;
   }
@@ -90,6 +94,7 @@ export class SupabaseApi implements AtlasApi {
   onAuthChange(cb: (user: SessionUser | null) => void) {
     const { data } = this.sb.auth.onAuthStateChange((_evt, session) => {
       const u = session?.user;
+      this.accessToken = session?.access_token ?? null;
       this.cachedUser = u ? { id: u.id, email: u.email ?? null } : null;
       cb(this.cachedUser);
     });
@@ -114,6 +119,7 @@ export class SupabaseApi implements AtlasApi {
   async signOut() {
     await this.sb.auth.signOut();
     this.cachedUser = null;
+    this.accessToken = null;
   }
 
   async getMyProfile() {
@@ -522,6 +528,43 @@ export class SupabaseApi implements AtlasApi {
   async resolveSuggestion(id: string, accept: boolean) {
     must(await this.sb.rpc('resolve_suggestion', { p_suggestion_id: id, p_accept: accept }));
   }
+  // ── 사용 분석·개발자에게 하고 싶은 말 ────────────────────────────────────
+  async trackEvents(batch: AnalyticsEventInput[], opts: { keepalive: boolean }) {
+    const send = (token: string | null) =>
+      fetch(`${config.supabaseUrl}/rest/v1/analytics_events`, {
+        method: 'POST',
+        keepalive: opts.keepalive,
+        headers: {
+          apikey: config.supabaseAnonKey,
+          Authorization: `Bearer ${token ?? config.supabaseAnonKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify(batch),
+      });
+    const res = await send(this.accessToken);
+    // 로그인 토큰이 만료된 경우 비로그인으로 한 번 더 보냅니다.
+    if (res.status === 401 && this.accessToken && !opts.keepalive) await send(null);
+  }
+
+  async analyticsReport(from: string, to: string): Promise<AnalyticsReport> {
+    return must(await this.sb.rpc('analytics_report', { p_from: from, p_to: to })) as AnalyticsReport;
+  }
+
+  async sendFeedback(category: FeedbackCategory, message: string) {
+    await this.uid();
+    must(await this.sb.from('developer_feedback').insert({ category, message }));
+  }
+
+  async listFeedback(status: FeedbackStatus | null): Promise<FeedbackRow[]> {
+    return (must(await this.sb.rpc('list_developer_feedback', { p_status: status })) as FeedbackRow[]) ?? [];
+  }
+
+  async setFeedbackStatus(id: string, status: FeedbackStatus) {
+    const rows = must(await this.sb.from('developer_feedback').update({ status }).eq('id', id).select('id')) as { id: string }[];
+    if (!rows.length) throw new ApiError('이 작업을 수행할 권한이 없습니다.', 'forbidden');
+  }
+
 }
 
 function authMessage(msg: string): string {

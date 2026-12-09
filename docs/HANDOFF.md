@@ -11,7 +11,7 @@
 
 ## 2. 현재 상태
 
-### 코드 (마지막 커밋 `2bb53d4` 이후 이 문서 추가)
+### 코드
 최근 반영된 기능:
 - 장소 정보(영업시간·요금·매점 메뉴·시설) 사용자 직접 수정 → 즉시 반영 + 변경 이력 기록, 관리자 되돌리기 (대표 그림은 관리자 전용 유지)
   - DB: `save_place_info`, `place_revisions`, `revert_place_revision`, 테이블 `place_info_revisions`
@@ -21,11 +21,13 @@
 - 개인정보 공개 설정: 신규 가입자는 기본 모두 켜짐(`share_activity`만 꺼짐). 기존 계정은 바꾸지 않음
 - 평균 평점: 공개 여부와 관계없이 방문 확인된 평점 모두 집계(개별 평점은 비공개 유지)
 - 오류 화면에 서버 오류 코드·원문 표시(`오류 코드: …`)
+- 사용 분석 이벤트 수집 + 관리자 분석 대시보드(`/admin/analytics`), 설정의 "개발자에게 하고 싶은 말"(대시보드 "받은 의견" 탭). 설계·수집 제외 항목은 `docs/ANALYTICS.md`
+  - DB: `20261215000000_analytics_feedback.sql` — **운영 DB 미적용**(적용 전까지 운영에서는 이벤트 전송이 실패하고 무시되며, 대시보드·의견 보내기는 오류 표시)
 - 첫 접속 이용 안내 팝업(`IntroGuide`, 그림 `public/brand/intro-guide.webp`): "이 안내를 확인했습니다" 체크 시 localStorage `sauna-atlas:intro-seen:v1`에 저장해 다시 표시 안 함. X·Esc·바깥 클릭은 해당 탭에서만 닫힘(다음 접속 때 다시 표시)
 
 ### 검증 결과 (이 세션에서 실제 실행)
 - `npm run build` 통과
-- 단위 테스트 94/94, DB 테스트 55/55, E2E 18/18
+- 단위 테스트 105/105, DB 테스트 65/65, E2E 20/20 (2026-12-09, 분석 기능 추가 후)
 
 ### 운영 DB
 - 2026-12-09 사용자가 SQL Editor로 적용 완료(사용자 보고):
@@ -60,6 +62,16 @@ select
 -- 기대값: true, true, true, true, 0
 ```
 
+분석·의견 마이그레이션(20261215) 적용 확인:
+```sql
+select
+  to_regclass('public.analytics_events') is not null                          as events_table,
+  to_regclass('public.developer_feedback') is not null                        as feedback_table,
+  to_regprocedure('public.analytics_report(date,date)') is not null            as report_fn,
+  to_regprocedure('public.list_developer_feedback(text)') is not null          as feedback_fn;
+-- 기대값: true, true, true, true
+```
+
 비로그인 권한으로 목록 조회 재현(데이터 변경 없음):
 ```sql
 begin;
@@ -70,6 +82,8 @@ rollback;
 열을 몇 개만 고르면 집계 조인이 생략되어 권한 문제가 가려질 수 있으므로 `select *`로 확인합니다.
 
 ## 5. 남은 확인 사항 (미검증)
+
+- 운영 DB에 `20261215000000_analytics_feedback.sql` 적용, 적용 후 운영에서 이벤트 적재·대시보드·의견 보내기 확인
 
 - 운영에서 일반 계정 "장소 정보 수정" 저장 → 즉시 반영, 관리자 "변경 이력"·되돌리기 동작
 - 운영에서 신규 가입 계정의 공개 설정 기본값

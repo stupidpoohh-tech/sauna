@@ -25,6 +25,7 @@ import { Button, ButtonLink, Chip, EmptyState, ErrorState, IconButton, LoadingBl
 import { PlanSaveButton, PublicScore } from '@/components/social/bits';
 import { UserSearchResults } from '@/components/social/UserSearchResults';
 import { useDebounced } from '@/hooks/useDebounced';
+import { track } from '@/lib/analytics/tracker';
 import { useMyAtlas } from '@/hooks/useAtlas';
 import { useAuth } from '@/stores/auth';
 import { provinceOf } from '@/lib/domain/normalize';
@@ -74,6 +75,8 @@ export function GlobalSearch() {
   const [text, setText] = useState(params.get('q') ?? '');
   const debounced = useDebounced(text.trim(), 300);
   useEffect(() => {
+    // 검색어 자체는 기록하지 않습니다. 빈 검색창에서 새로 검색을 시작할 때 1건만 셉니다.
+    if (debounced && !(params.get('q') ?? '')) track('search', { target: params.get('type') === 'user' ? 'profile' : 'sauna' });
     if ((params.get('q') ?? '') !== debounced) set({ q: debounced || null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced]);
@@ -138,7 +141,11 @@ export function useExploreFilters() {
   const ops = list<Op>('op', OPS.map((o) => o[0]));
   const region = params.get('region') ?? '';
   const district = params.get('district') ?? '';
-  const toggle = <T extends string | number>(k: string, cur: T[], v: T) => set({ [k]: (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]).join(',') || null });
+  const toggle = <T extends string | number>(k: string, cur: T[], v: T) => {
+    // 필터 종류만 셉니다(가격대는 구간 값 대신 'price').
+    if (!cur.includes(v)) track('filter_apply', { filter: k === 'price' ? 'price' : `${k}_${v}`.toLowerCase() });
+    set({ [k]: (cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v]).join(',') || null });
+  };
   const detailCount = amenities.length + bands.length + ops.length + (region ? 1 : 0);
   return {
     features,
@@ -153,7 +160,7 @@ export function useExploreFilters() {
     toggleAmenity: (v: AmenityKey) => toggle('am', amenities, v),
     toggleBand: (v: PriceBand) => toggle('price', bands, v),
     toggleOp: (v: Op) => toggle('op', ops, v),
-    setRegion: (r: string) => set({ region: r || null, district: null }),
+    setRegion: (r: string) => (r && track('filter_apply', { filter: 'region' }), set({ region: r || null, district: null })),
     setDistrict: (d: string) => set({ district: d || null }),
     resetAll: () => set({ f: null, am: null, price: null, op: null, region: null, district: null, cat: null }),
     resetDetail: () => set({ am: null, price: null, op: null, region: null, district: null }),
@@ -320,7 +327,7 @@ export function BathhouseExplorer() {
           )}
           <AtlasMap points={points} variant="public" selectedId={selectedId} onSelect={setSelectedId} onStatus={setMapStatus} fitKey={`${q}|${filterKey}|${f.region}|${f.district}|${refit}`} cooperative={!full} onView={desktop ? setView : undefined} />
           {mapStatus === 'ready' && !full && (
-            <button type="button" className="explorer-expand" onClick={() => setFull(true)} aria-label="지도 전체화면" data-testid="map-fullscreen">
+            <button type="button" className="explorer-expand" onClick={() => (setFull(true), track('map_fullscreen'))} aria-label="지도 전체화면" data-testid="map-fullscreen">
               <Maximize2 className="size-4" /> 크게 보기
             </button>
           )}

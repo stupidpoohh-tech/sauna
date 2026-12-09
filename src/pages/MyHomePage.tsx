@@ -156,6 +156,14 @@ export function MyHomePage() {
               </Link>
             </li>
           )}
+          {admin.data && (
+            <li>
+              <Link to="/admin/analytics" data-testid="my-admin-analytics">
+                <Shield className="size-[18px] text-mute" /> 분석 대시보드
+                <ChevronRight className="ml-auto size-4 text-mute" />
+              </Link>
+            </li>
+          )}
         </ul>
       </section>
     </div>
